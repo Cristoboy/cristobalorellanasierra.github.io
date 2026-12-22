@@ -563,16 +563,16 @@ const DEFAULT_HUD_WIDGETS = {
   activoCard: { x: 178, y: 74, escala: 1 },
   compa1: { x: 382, y: 76, escala: 1 },
   compa2: { x: 484, y: 76, escala: 1 },
-  esp: { x: 90, y: 241, escala: 1.75 },
-  mira: { x: 68, y: 430, escala: 1.14 },
+  esp: { x: 116, y: 190, escala: 1.75 },
+  mira: { x: 59, y: 406, escala: 1.14 },
   mover: { x: 112, y: 585, escala: 1.08 },
   guardia: { x: 304, y: 648, escala: 1 },
   objetos: { x: 765, y: 682, escala: 1 },
   libro: { x: 1226, y: 205, escala: 1 },
-  ataque: { x: 1105, y: 566, escala: 1.39 },
-  correr: { x: 1237, y: 673, escala: 1 },
+  ataque: { x: 1115, y: 563, escala: 1.39 },
+  correr: { x: 1221, y: 659, escala: 1 },
   astral: { x: 1236, y: 421, escala: 1 },
-  mapa: { x: 1164, y: 88, escala: 1.55 },
+  mapa: { x: 1150, y: 95, escala: 1.55 },
 };
 let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
 let ungroupWheel = localStorage.getItem("odisea_ungroup_wheel") === "1";
@@ -583,10 +583,10 @@ let dragWidget = null;
 function ensureUngroupedButtons() {
   const atk = hudWidgets.ataque;
   const kAtk = atk.escala / 1.39;
-  if (!hudWidgets.cuadrado) hudWidgets.cuadrado = { x: Math.round(atk.x - 103 * kAtk), y: Math.round(atk.y - 59 * kAtk), escala: Math.round(kAtk * 100) / 100 };
-  if (!hudWidgets.triangulo) hudWidgets.triangulo = { x: Math.round(atk.x), y: Math.round(atk.y - 124 * kAtk), escala: Math.round(kAtk * 100) / 100 };
-  if (!hudWidgets.circulo) hudWidgets.circulo = { x: Math.round(atk.x + 103 * kAtk), y: Math.round(atk.y + 69 * kAtk), escala: Math.round(kAtk * 100) / 100 };
-  if (!hudWidgets.equis) hudWidgets.equis = { x: Math.round(atk.x - 92 * kAtk), y: Math.round(atk.y + 69 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.cuadrado) hudWidgets.cuadrado = { x: Math.round(atk.x - 93 * kAtk), y: Math.round(atk.y), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.triangulo) hudWidgets.triangulo = { x: Math.round(atk.x - 3 * kAtk), y: Math.round(atk.y - 92 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.circulo) hudWidgets.circulo = { x: Math.round(atk.x + 93 * kAtk), y: Math.round(atk.y + 4 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.equis) hudWidgets.equis = { x: Math.round(atk.x + 2 * kAtk), y: Math.round(atk.y + 95 * kAtk), escala: Math.round(kAtk * 100) / 100 };
   if (!hudWidgets.lock) hudWidgets.lock = { x: Math.round(atk.x), y: Math.round(atk.y), escala: Math.round(kAtk * 100) / 100 };
 }
 if (ungroupWheel) {
@@ -604,10 +604,10 @@ function getTouchButtons() {
   const atk = hudWidgets.ataque;
   const kAtk = atk.escala / 1.39;
   if (ungroupWheel) ensureUngroupedButtons();
-  const sq = ungroupWheel ? hudWidgets.cuadrado : { x: atk.x - 103 * kAtk, y: atk.y - 59 * kAtk, escala: kAtk };
-  const tri = ungroupWheel ? hudWidgets.triangulo : { x: atk.x, y: atk.y - 124 * kAtk, escala: kAtk };
-  const circ = ungroupWheel ? hudWidgets.circulo : { x: atk.x + 103 * kAtk, y: atk.y + 69 * kAtk, escala: kAtk };
-  const eq = ungroupWheel ? hudWidgets.equis : { x: atk.x - 92 * kAtk, y: atk.y + 69 * kAtk, escala: kAtk };
+  const sq = ungroupWheel ? hudWidgets.cuadrado : { x: atk.x - 93 * kAtk, y: atk.y, escala: kAtk };
+  const tri = ungroupWheel ? hudWidgets.triangulo : { x: atk.x - 3 * kAtk, y: atk.y - 92 * kAtk, escala: kAtk };
+  const circ = ungroupWheel ? hudWidgets.circulo : { x: atk.x + 93 * kAtk, y: atk.y + 4 * kAtk, escala: kAtk };
+  const eq = ungroupWheel ? hudWidgets.equis : { x: atk.x + 2 * kAtk, y: atk.y + 95 * kAtk, escala: kAtk };
   const lk = ungroupWheel ? hudWidgets.lock : { x: atk.x, y: atk.y, escala: kAtk };
   return [
     { id: "□", x: sq.x, y: sq.y, r: 34 * sq.escala, ico: sk.sq_ico, col: "#60a5fa", sub: "□", wKey: ungroupWheel ? "cuadrado" : "ataque" },
