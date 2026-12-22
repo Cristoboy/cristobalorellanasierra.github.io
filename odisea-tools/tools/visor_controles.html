@@ -86,6 +86,8 @@
       </select>
     </label>
     <button id="btn-mode-touch" class="active">Mostrar HUD Táctil</button>
+    <button id="btn-edit-hud">Reacomodar HUD: OFF</button>
+    <button id="btn-reset-hud">Restaurar HUD</button>
     <button id="btn-reset">Restaurar botones</button>
   </div>
 </header>
@@ -105,9 +107,15 @@
   <div class="sidebar">
     <div class="card">
       <h2>
-        <span>Cambiar botones del mando</span>
-        <button id="btn-export">Exportar JSON</button>
+        <span>Cambiar botones / HUD</span>
+        <span>
+          <button id="btn-export">Mando JSON</button>
+          <button id="btn-export-hud">HUD JSON</button>
+        </span>
       </h2>
+      <div id="hud-edit-info" class="hint" style="margin-bottom:6px; display:none; color:var(--cyan);">
+        Modo Reacomodar: arrastra cualquier botón/widget en la pantalla. Rueda del ratón = escala.
+      </div>
       <div class="hint" style="margin-bottom:8px;">
         Teclado: <b>WASD</b> mover, <b>J</b> □, <b>K</b> △, <b>L</b> ○, <b>U</b> ✕, <b>Shift</b> R2, <b>E</b> R1, <b>Q</b> L1, <b>Tab</b> L3, <b>R</b> R3, <b>Ctrl</b> L2.
       </div>
@@ -258,6 +266,9 @@ document.getElementById("btn-reset").onclick = () => {
 document.getElementById("btn-export").onclick = () => {
   document.getElementById("json-out").value = JSON.stringify(buttonMap, null, 2);
 };
+document.getElementById("btn-export-hud").onclick = () => {
+  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+};
 document.getElementById("btn-clear-log").onclick = () => { logEl.innerHTML = ""; };
 document.getElementById("char-select").onchange = (e) => {
   activeChar = e.target.value;
@@ -267,6 +278,27 @@ document.getElementById("btn-mode-touch").onclick = (e) => {
   showTouch = !showTouch;
   e.target.classList.toggle("active", showTouch);
   e.target.textContent = showTouch ? "Mostrar HUD Táctil" : "Solo Arena (Sin Táctil)";
+};
+document.getElementById("btn-edit-hud").onclick = (e) => {
+  editHud = !editHud;
+  if (editHud && !showTouch) {
+    showTouch = true;
+    const mt = document.getElementById("btn-mode-touch");
+    mt.classList.add("active");
+    mt.textContent = "Mostrar HUD Táctil";
+  }
+  e.target.classList.toggle("active", editHud);
+  e.target.textContent = editHud ? "Reacomodar HUD: ON" : "Reacomodar HUD: OFF";
+  document.getElementById("hud-edit-info").style.display = editHud ? "block" : "none";
+  if (!editHud) selectedWidget = null;
+  addLog(editHud ? "Modo Reacomodar HUD activado (arrastra los widgets)." : "Modo Reacomodar HUD desactivado.", "#58c7f3");
+};
+document.getElementById("btn-reset-hud").onclick = () => {
+  hudWidgets = JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
+  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  selectedWidget = null;
+  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  addLog("Acomodo HUD restaurado.", "#f0c96a");
 };
 
 function isActionHeld(actionId, heldButtons) {
@@ -446,23 +478,62 @@ function readInputs(dt) {
 // Exact design-space layout matching controles_tactiles.gd (1280 x 720)
 const canvas = document.getElementById("arena");
 const ctx = canvas.getContext("2d");
-const JOY_CENTER = { x: 112, y: 585, r: 98 };
+const DEFAULT_HUD_WIDGETS = {
+  activoCard: { x: 178, y: 74, escala: 1 },
+  compa1: { x: 382, y: 76, escala: 1 },
+  compa2: { x: 484, y: 76, escala: 1 },
+  esp: { x: 90, y: 241, escala: 1.75 },
+  mira: { x: 68, y: 430, escala: 1.14 },
+  mover: { x: 112, y: 585, escala: 1.08 },
+  guardia: { x: 304, y: 648, escala: 1 },
+  objetos: { x: 765, y: 682, escala: 1 },
+  libro: { x: 1226, y: 205, escala: 1 },
+  ataque: { x: 1105, y: 566, escala: 1.39 },
+  correr: { x: 1237, y: 673, escala: 1 },
+  astral: { x: 1236, y: 421, escala: 1 },
+  mapa: { x: 1164, y: 88, escala: 1.55 },
+};
+let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
+let editHud = false;
+let selectedWidget = null;
+let dragWidget = null;
+
+function getJoyCenter() {
+  return { x: hudWidgets.mover.x, y: hudWidgets.mover.y, r: Math.round(91 * hudWidgets.mover.escala) };
+}
 
 function getTouchButtons() {
   const sk = CHAR_SKILLS[activeChar];
+  const atk = hudWidgets.ataque;
+  const kAtk = atk.escala / 1.39;
   return [
-    { id: "□", x: 1002, y: 507, r: 34, ico: sk.sq_ico, col: "#60a5fa", sub: "□" },
-    { id: "△", x: 1105, y: 442, r: 34, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, col: "#fbbf24", sub: "△" },
-    { id: "○", x: 1208, y: 635, r: 34, ico: sk.circ_ico, col: "#f472b6", sub: "○" },
-    { id: "✕", x: 1013, y: 635, r: 34, ico: sk.x_ico, col: "#e5e7eb", sub: "✕" },
-    { id: "TOUCH_LOCK", x: 1105, y: 566, r: 34, vec: "objetivo", col: state.lockTactil ? "#f0c96a" : "#58c7f3", sub: "Lock" },
-    { id: "TOUCH_SWITCH", x: 68, y: 430, r: 44, vec: "cambiar", col: "#f0c96a", sub: "Blanco" },
-    { id: "TOUCH_GUARD", x: 304, y: 648, r: 46, ico: "hab_bloqueo.png", col: "#60a5fa", sub: "Guardia" },
-    { id: "TOUCH_DODGE", x: 1237, y: 673, r: 44, ico: "correr.png", col: "#4ade80", sub: "Esquiva" },
-    { id: "TOUCH_ASTRAL", x: 1236, y: 421, r: 40, ico: sk.tot_ico, col: "#c084fc", sub: "Astral" },
-    { id: "TOUCH_LIBRO", x: 1226, y: 205, r: 30, ico: "libro.webp", col: "#e5e7eb", sub: "Libro" },
+    { id: "□", x: atk.x - 103 * kAtk, y: atk.y - 59 * kAtk, r: 34 * kAtk, ico: sk.sq_ico, col: "#60a5fa", sub: "□", wKey: "ataque" },
+    { id: "△", x: atk.x, y: atk.y - 124 * kAtk, r: 34 * kAtk, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, col: "#fbbf24", sub: "△", wKey: "ataque" },
+    { id: "○", x: atk.x + 103 * kAtk, y: atk.y + 69 * kAtk, r: 34 * kAtk, ico: sk.circ_ico, col: "#f472b6", sub: "○", wKey: "ataque" },
+    { id: "✕", x: atk.x - 92 * kAtk, y: atk.y + 69 * kAtk, r: 34 * kAtk, ico: sk.x_ico, col: "#e5e7eb", sub: "✕", wKey: "ataque" },
+    { id: "TOUCH_LOCK", x: atk.x, y: atk.y, r: 34 * kAtk, vec: "objetivo", col: state.lockTactil ? "#f0c96a" : "#58c7f3", sub: "Lock", wKey: "ataque" },
+    { id: "TOUCH_SWITCH", x: hudWidgets.mira.x, y: hudWidgets.mira.y, r: 39 * hudWidgets.mira.escala, vec: "cambiar", col: "#f0c96a", sub: "Blanco", wKey: "mira" },
+    { id: "TOUCH_GUARD", x: hudWidgets.guardia.x, y: hudWidgets.guardia.y, r: 46 * hudWidgets.guardia.escala, ico: "hab_bloqueo.png", col: "#60a5fa", sub: "Guardia", wKey: "guardia" },
+    { id: "TOUCH_DODGE", x: hudWidgets.correr.x, y: hudWidgets.correr.y, r: 44 * hudWidgets.correr.escala, ico: "correr.png", col: "#4ade80", sub: "Esquiva", wKey: "correr" },
+    { id: "TOUCH_ASTRAL", x: hudWidgets.astral.x, y: hudWidgets.astral.y, r: 40 * hudWidgets.astral.escala, ico: sk.tot_ico, col: "#c084fc", sub: "Astral", wKey: "astral" },
+    { id: "TOUCH_LIBRO", x: hudWidgets.libro.x, y: hudWidgets.libro.y, r: 30 * hudWidgets.libro.escala, ico: "libro.webp", col: "#e5e7eb", sub: "Libro", wKey: "libro" },
     { id: "TOUCH_PAUSA", x: 1244, y: 44, r: 28, vec: "pausa", col: "#94a3b8", sub: "Pausa" },
   ];
+}
+
+function hitTestWidget(p) {
+  for (const b of getTouchButtons()) {
+    if (b.wKey && Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.15) return b.wKey;
+  }
+  const joy = getJoyCenter();
+  if (Math.hypot(p.x - joy.x, p.y - joy.y) <= joy.r) return "mover";
+  if (Math.abs(p.x - hudWidgets.objetos.x) <= 190 * hudWidgets.objetos.escala && Math.abs(p.y - hudWidgets.objetos.y) <= 36 * hudWidgets.objetos.escala) return "objetos";
+  if (Math.hypot(p.x - hudWidgets.esp.x, p.y - hudWidgets.esp.y) <= 45 * hudWidgets.esp.escala) return "esp";
+  if (Math.hypot(p.x - hudWidgets.mapa.x, p.y - hudWidgets.mapa.y) <= 42 * hudWidgets.mapa.escala) return "mapa";
+  if (Math.abs(p.x - hudWidgets.activoCard.x) <= 110 * hudWidgets.activoCard.escala && Math.abs(p.y - hudWidgets.activoCard.y) <= 28 * hudWidgets.activoCard.escala) return "activoCard";
+  if (Math.abs(p.x - hudWidgets.compa1.x) <= 47 * hudWidgets.compa1.escala && Math.abs(p.y - hudWidgets.compa1.y) <= 21 * hudWidgets.compa1.escala) return "compa1";
+  if (Math.abs(p.x - hudWidgets.compa2.x) <= 47 * hudWidgets.compa2.escala && Math.abs(p.y - hudWidgets.compa2.y) <= 21 * hudWidgets.compa2.escala) return "compa2";
+  return null;
 }
 
 function toCanvasCoords(e) {
@@ -473,7 +544,17 @@ function toCanvasCoords(e) {
 canvas.addEventListener("pointerdown", (e) => {
   if (!showTouch) return;
   const p = toCanvasCoords(e);
-  if (Math.hypot(p.x - JOY_CENTER.x, p.y - JOY_CENTER.y) <= JOY_CENTER.r * 1.15) {
+  if (editHud) {
+    const key = hitTestWidget(p);
+    selectedWidget = key;
+    if (key) {
+      dragWidget = { key, dx: hudWidgets[key].x - p.x, dy: hudWidgets[key].y - p.y };
+      addLog(`Editando: ${key} (${hudWidgets[key].x}, ${hudWidgets[key].y}, escala ${hudWidgets[key].escala})`, "#58c7f3");
+    }
+    return;
+  }
+  const joy = getJoyCenter();
+  if (Math.hypot(p.x - joy.x, p.y - joy.y) <= joy.r * 1.15) {
     state.joyActive = true;
     updateJoy(p);
     return;
@@ -505,17 +586,39 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 function updateJoy(p) {
-  const dx = p.x - JOY_CENTER.x, dy = p.y - JOY_CENTER.y;
+  const joy = getJoyCenter();
+  const dx = p.x - joy.x, dy = p.y - joy.y;
   const d = Math.hypot(dx, dy);
-  const k = d > JOY_CENTER.r ? JOY_CENTER.r / d : 1;
-  state.joyVec = { x: (dx * k) / JOY_CENTER.r, y: (dy * k) / JOY_CENTER.r };
+  const k = d > joy.r ? joy.r / d : 1;
+  state.joyVec = { x: (dx * k) / joy.r, y: (dy * k) / joy.r };
 }
 
 canvas.addEventListener("pointermove", (e) => {
-  if (state.joyActive) updateJoy(toCanvasCoords(e));
+  const p = toCanvasCoords(e);
+  if (editHud && dragWidget) {
+    const w = hudWidgets[dragWidget.key];
+    w.x = Math.round(Math.max(20, Math.min(1260, p.x + dragWidget.dx)));
+    w.y = Math.round(Math.max(20, Math.min(700, p.y + dragWidget.dy)));
+    localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+    return;
+  }
+  if (state.joyActive) updateJoy(p);
 });
 
+canvas.addEventListener("wheel", (e) => {
+  if (!editHud || !selectedWidget) return;
+  e.preventDefault();
+  const w = hudWidgets[selectedWidget];
+  w.escala = Math.round(Math.max(0.5, Math.min(2.5, w.escala + (e.deltaY < 0 ? 0.05 : -0.05))) * 100) / 100;
+  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+}, { passive: false });
+
 window.addEventListener("pointerup", () => {
+  if (dragWidget) {
+    dragWidget = null;
+    document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  }
   state.joyActive = false;
   state.joyVec = { x: 0, y: 0 };
   state.touchGuard = false;
@@ -620,58 +723,76 @@ function loop(now) {
   }
 
   if (showTouch) {
-    // Tarjetas de grupo (activoCard 178,74 | compa1 382,76 | compa2 484,76)
+    // Tarjetas de grupo
     const cards = [
-      { x: 178, y: 74, w: 220, h: 56, label: sk.name, col: sk.color },
-      { x: 382, y: 76, w: 94, h: 42, label: "Compa 1", col: "#64748b" },
-      { x: 484, y: 76, w: 94, h: 42, label: "Compa 2", col: "#64748b" },
+      { key: "activoCard", x: hudWidgets.activoCard.x, y: hudWidgets.activoCard.y, w: 220 * hudWidgets.activoCard.escala, h: 56 * hudWidgets.activoCard.escala, label: sk.name, col: sk.color },
+      { key: "compa1", x: hudWidgets.compa1.x, y: hudWidgets.compa1.y, w: 94 * hudWidgets.compa1.escala, h: 42 * hudWidgets.compa1.escala, label: "Compa 1", col: "#64748b" },
+      { key: "compa2", x: hudWidgets.compa2.x, y: hudWidgets.compa2.y, w: 94 * hudWidgets.compa2.escala, h: 42 * hudWidgets.compa2.escala, label: "Compa 2", col: "#64748b" },
     ];
     for (const c of cards) {
       ctx.fillStyle = "rgba(18, 23, 35, 0.72)";
-      ctx.strokeStyle = c.col; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = (editHud && selectedWidget === c.key) ? "#58c7f3" : c.col;
+      ctx.lineWidth = (editHud && selectedWidget === c.key) ? 3 : 1.5;
       ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
       ctx.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
       ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(c.label, c.x, c.y + 4);
     }
 
-    // Arma especial (90, 241)
+    // Arma especial
     const espImg = ICONS[`esp_${activeChar}`];
     if (espImg && espImg.complete && espImg.naturalWidth) {
-      ctx.drawImage(espImg, 90 - 52, 241 - 52, 104, 104);
+      const sz = 60 * hudWidgets.esp.escala;
+      ctx.drawImage(espImg, hudWidgets.esp.x - sz / 2, hudWidgets.esp.y - sz / 2, sz, sz);
+      if (editHud && selectedWidget === "esp") {
+        ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2.5;
+        ctx.strokeRect(hudWidgets.esp.x - sz / 2, hudWidgets.esp.y - sz / 2, sz, sz);
+      }
     }
 
-    // Minimapa (1164, 88)
+    // Minimapa
+    const mr = 36 * hudWidgets.mapa.escala;
     ctx.fillStyle = "rgba(15, 20, 32, 0.68)";
-    ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(1164, 88, 56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = (editHud && selectedWidget === "mapa") ? "#58c7f3" : "#f0c96a";
+    ctx.lineWidth = (editHud && selectedWidget === "mapa") ? 3 : 2;
+    ctx.beginPath(); ctx.arc(hudWidgets.mapa.x, hudWidgets.mapa.y, mr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("Mapa", 1164, 92);
+    ctx.fillText("Mapa", hudWidgets.mapa.x, hudWidgets.mapa.y + 4);
 
-    // Cinturon de objetos abajo al centro (765, 682)
+    // Cinturon de objetos
     const cint = ICONS["cinturon"];
     if (cint && cint.complete && cint.naturalWidth) {
+      const cw = 380 * hudWidgets.objetos.escala, ch = 72 * hudWidgets.objetos.escala;
       ctx.globalAlpha = 0.88;
-      ctx.drawImage(cint, 765 - 190, 682 - 36, 380, 72);
+      ctx.drawImage(cint, hudWidgets.objetos.x - cw / 2, hudWidgets.objetos.y - ch / 2, cw, ch);
       ctx.globalAlpha = 1.0;
+      if (editHud && selectedWidget === "objetos") {
+        ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2.5;
+        ctx.strokeRect(hudWidgets.objetos.x - cw / 2, hudWidgets.objetos.y - ch / 2, cw, ch);
+      }
     }
 
-    // Joystick (112, 585, r=98)
-    ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(JOY_CENTER.x, JOY_CENTER.y, JOY_CENTER.r, 0, Math.PI * 2); ctx.stroke();
+    // Joystick
+    const joy = getJoyCenter();
+    ctx.strokeStyle = (editHud && selectedWidget === "mover") ? "#58c7f3" : "rgba(255,255,255,0.28)";
+    ctx.lineWidth = (editHud && selectedWidget === "mover") ? 3.5 : 2.5;
+    ctx.beginPath(); ctx.arc(joy.x, joy.y, joy.r, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = "rgba(255,255,255,0.22)";
     ctx.beginPath();
-    ctx.arc(JOY_CENTER.x + state.joyVec.x * (JOY_CENTER.r * 0.6), JOY_CENTER.y + state.joyVec.y * (JOY_CENTER.r * 0.6), 34, 0, Math.PI * 2);
+    ctx.arc(joy.x + state.joyVec.x * (joy.r * 0.6), joy.y + state.joyVec.y * (joy.r * 0.6), 34, 0, Math.PI * 2);
     ctx.fill();
 
     // Rueda derecha fondo
-    ctx.strokeStyle = "rgba(240, 201, 106, 0.28)"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(1105, 566, 128, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = (editHud && selectedWidget === "ataque") ? "#58c7f3" : "rgba(240, 201, 106, 0.28)";
+    ctx.lineWidth = (editHud && selectedWidget === "ataque") ? 3 : 2;
+    ctx.beginPath(); ctx.arc(hudWidgets.ataque.x, hudWidgets.ataque.y, 92 * hudWidgets.ataque.escala, 0, Math.PI * 2); ctx.stroke();
 
     for (const b of getTouchButtons()) {
       ctx.fillStyle = "rgba(15, 19, 30, 0.86)";
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = b.col; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = (editHud && b.wKey && selectedWidget === b.wKey) ? "#58c7f3" : b.col;
+      ctx.lineWidth = (editHud && b.wKey && selectedWidget === b.wKey) ? 3.5 : 2.5;
+      ctx.stroke();
 
       const img = b.ico ? ICONS[b.ico] : null;
       if (img && img.complete && img.naturalWidth) {
