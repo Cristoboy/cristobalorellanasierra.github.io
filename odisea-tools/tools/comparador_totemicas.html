@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Comparador Totémicas · Video vs Sprite</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    background: #0b101b; color: #e2e8f0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  h1 { margin: 0; font-size: 19px; color: #fde68a; }
+  .sub { margin: 0; font-size: 12.5px; color: #94a3b8; }
+  .top-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .hero-btn, .mode-btn, .action {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid #475569;
+    background: #1e293b; color: #e2e8f0; font-weight: 600; cursor: pointer; font-size: 12.5px;
+  }
+  .hero-btn.active { border-color: #fbbf24; background: #451a03; color: #fde68a; }
+  .mode-btn.active { border-color: #38bdf8; background: #0c4a6e; color: #e0f2fe; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 14px; width: 100%; max-width: 1180px;
+  }
+  .card {
+    background: #111827; border: 1px solid #334155; border-radius: 12px;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .card h2 { margin: 0; font-size: 13px; color: #93c5fd; text-transform: uppercase; letter-spacing: 0.6px; }
+  video {
+    width: 100%; max-height: 320px; border-radius: 8px; background: #020617;
+    border: 1px solid #1e293b;
+  }
+  canvas {
+    width: 300px; height: 300px; border-radius: 8px;
+    background: radial-gradient(circle at 50% 60%, #1e293b, #050811);
+    border: 1px solid #1e293b;
+  }
+  .controls {
+    width: 100%; max-width: 1180px; background: #111827; border: 1px solid #334155;
+    border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  label { flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #cbd5e1; }
+  .lbl-top { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #fbbf24; }
+  .stats {
+    display: flex; gap: 16px; flex-wrap: wrap; font-variant-numeric: tabular-nums;
+    font-size: 13px; color: #a7f3d0; font-weight: 600;
+  }
+  pre {
+    margin: 0; padding: 10px; background: #050811; border-radius: 8px;
+    font-size: 11px; color: #a7f3d0; overflow: auto;
+  }
+</style>
+</head>
+<body>
+  <h1>Comparador Totémicas · Video vs Sprite (256×256)</h1>
+  <p class="sub">Mide cuadro por cuadro la animación del personaje frente a la viñeta de video (5.04 s) y ajusta FPS o retraso si hace falta.</p>
+
+  <div class="top-bar">
+    <button class="hero-btn active" data-hero="tobal">Tobal (León)</button>
+    <button class="hero-btn" data-hero="ryo">Ryomi (Dragón)</button>
+    <button class="hero-btn" data-hero="lian">Elian (Lobo)</button>
+    <span style="width:14px"></span>
+    <button class="mode-btn active" data-mode="sync">Modo Juego (Sincronizado 5.04s)</button>
+    <button class="mode-btn" data-mode="custom">Modo Libre (FPS + Retraso)</button>
+    <button class="mode-btn" data-mode="novideo">Sin Video (CAST_S = 1.3s @ 0.45×)</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Video Viñeta (.ogv → .mp4)</h2>
+      <video id="vid" src="media_totem/totemica_tobal.mp4" playsinline muted></video>
+      <div class="stats">
+        <span id="vidTime">0.00 s / 5.04 s</span>
+        <span id="vidPct">0%</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Sprite Animado (totemica_frente · 48 cuadros)</h2>
+      <canvas id="cv" width="300" height="300"></canvas>
+      <div class="stats">
+        <span id="sprFrame">Cuadro 1 / 48</span>
+        <span id="sprFps">~9.5 fps efectivos</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <div style="display:flex;gap:8px;">
+        <button class="action" id="btnPlay">▶ Reproducir</button>
+        <button class="action" id="btnPause">⏸ Pausa</button>
+        <button class="action" id="btnRestart">↺ Reiniciar</button>
+        <button class="action" id="btnSlow">Velocidad: 1.0×</button>
+      </div>
+      <div class="stats" id="elapsedTxt">Tiempo: 0.00 s</div>
+    </div>
+
+    <label>
+      <div class="lbl-top"><span>Línea de tiempo (arrastra para medir)</span><strong id="scrubVal">0.00 s</strong></div>
+      <input id="slTime" type="range" min="0" max="5040" value="0" />
+    </label>
+
+    <div class="row">
+      <label>
+        <div class="lbl-top"><span>FPS del Sprite (en Modo Libre)</span><strong id="fpsVal">24 fps (2.00 s)</strong></div>
+        <input id="slFps" type="range" min="6" max="36" value="24" />
+      </label>
+      <label>
+        <div class="lbl-top"><span>Retraso inicio sprite (en Modo Libre)</span><strong id="delayVal">0.00 s</strong></div>
+        <input id="slDelay" type="range" min="0" max="3500" step="50" value="0" />
+      </label>
+      <label>
+        <div class="lbl-top"><span>CAST_S sin video (s escalados)</span><strong id="castVal">1.30 s (~2.89 s reales)</strong></div>
+        <input id="slCast" type="range" min="60" max="300" step="5" value="130" />
+      </label>
+    </div>
+
+    <div class="row">
+      <pre id="outJson" style="flex:1;"></pre>
+      <button class="action" id="btnCopy" style="flex:0 0 140px;">Copiar JSON</button>
+    </div>
+  </div>
+
+<script>
+const vid = document.getElementById("vid");
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const slTime = document.getElementById("slTime");
+const slFps = document.getElementById("slFps");
+const slDelay = document.getElementById("slDelay");
+const slCast = document.getElementById("slCast");
+const outJson = document.getElementById("outJson");
+
+const DATA = {};
+let hero = "tobal";
+let mode = "sync"; // "sync" | "custom" | "novideo"
+let playing = false;
+let speed = 1.0;
+let tNow = 0; // seconds
+let lastTs = 0;
+
+async function loadHero(id) {
+  if (!DATA[id]) {
+    const res = await fetch(`media_totem/${id}_hoja.json`);
+    const meta = await res.json();
+    const img = new Image();
+    img.src = `media_totem/${id}_hoja.png`;
+    await new Promise(r => { img.onload = r; });
+    DATA[id] = { meta, img };
+  }
+}
+
+function getDuration() {
+  if (mode === "novideo") return Number(slCast.value) / 100 / 0.45;
+  return vid.duration && isFinite(vid.duration) ? vid.duration : 5.041667;
+}
+
+function syncOut() {
+  const fps = Number(slFps.value);
+  const delay = Number(slDelay.value) / 1000;
+  const castS = Number(slCast.value) / 100;
+  document.getElementById("fpsVal").textContent = `${fps} fps (${(48 / fps).toFixed(2)} s)`;
+  document.getElementById("delayVal").textContent = `${delay.toFixed(2)} s`;
+  document.getElementById("castVal").textContent = `${castS.toFixed(2)} s (~${(castS / 0.45).toFixed(2)} s reales)`;
+  outJson.textContent = JSON.stringify({
+    personaje: hero,
+    modo: mode,
+    video_duracion_s: Number(getDuration().toFixed(2)),
+    sprite_cuadros: 48,
+    sprite_fps_libre: fps,
+    sprite_retraso_s: Number(delay.toFixed(2)),
+    cast_s_sin_video: Number(castS.toFixed(2)),
+  }, null, 2);
+}
+
+function drawFrameAt(t) {
+  const d = DATA[hero];
+  if (!d) return;
+  const { meta, img } = d;
+  const dur = getDuration();
+  const n = meta.rects.length;
+  let idx = 0;
+  let effFps = n / dur;
+
+  if (mode === "sync") {
+    const av = Math.max(0, Math.min(1, t / dur));
+    idx = Math.min(n - 1, Math.floor(av * n));
+    effFps = n / dur;
+  } else if (mode === "custom") {
+    const fps = Number(slFps.value);
+    const delay = Number(slDelay.value) / 1000;
+    const localT = Math.max(0, t - delay);
+    idx = Math.min(n - 1, Math.floor(localT * fps));
+    effFps = fps;
+  } else {
+    const av = Math.max(0, Math.min(1, t / dur));
+    idx = Math.min(n - 1, Math.floor(av * n));
+    effFps = n / dur;
+  }
+
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const [rx, ry, rw, rh] = meta.rects[idx];
+  const esc = meta.web?.escala || 1;
+  ctx.drawImage(
+    img,
+    rx * esc, ry * esc, rw * esc, rh * esc,
+    22, 22, 256, 256
+  );
+
+  document.getElementById("sprFrame").textContent = `Cuadro ${idx + 1} / ${n}`;
+  document.getElementById("sprFps").textContent = `${effFps.toFixed(1)} fps efectivos`;
+  document.getElementById("vidTime").textContent = `${t.toFixed(2)} s / ${dur.toFixed(2)} s`;
+  document.getElementById("vidPct").textContent = `${Math.round((t / dur) * 100)}%`;
+  document.getElementById("elapsedTxt").textContent = `Tiempo: ${t.toFixed(2)} s`;
+  document.getElementById("scrubVal").textContent = `${t.toFixed(2)} s`;
+  slTime.max = Math.round(dur * 1000);
+  slTime.value = Math.round(t * 1000);
+}
+
+function tick(ts) {
+  if (!lastTs) lastTs = ts;
+  const dt = (ts - lastTs) / 1000;
+  lastTs = ts;
+  if (playing) {
+    const dur = getDuration();
+    tNow = Math.min(dur, tNow + dt * speed);
+    if (mode !== "novideo" && Math.abs(vid.currentTime - tNow) > 0.08) {
+      vid.currentTime = tNow;
+    }
+    if (tNow >= dur) {
+      playing = false;
+      vid.pause();
+    }
+  }
+  drawFrameAt(tNow);
+  requestAnimationFrame(tick);
+}
+
+async function selectHero(id) {
+  hero = id;
+  playing = false;
+  vid.pause();
+  vid.src = `media_totem/totemica_${id}.mp4`;
+  await loadHero(id);
+  tNow = 0;
+  syncOut();
+  drawFrameAt(0);
+}
+
+document.querySelectorAll(".hero-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".hero-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    selectHero(b.dataset.hero);
+  });
+});
+
+document.querySelectorAll(".mode-btn").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    mode = b.dataset.mode;
+    tNow = 0;
+    playing = false;
+    vid.pause();
+    vid.currentTime = 0;
+    vid.style.opacity = mode === "novideo" ? "0.25" : "1";
+    syncOut();
+  });
+});
+
+document.getElementById("btnPlay").addEventListener("click", () => {
+  const dur = getDuration();
+  if (tNow >= dur - 0.02) tNow = 0;
+  playing = true;
+  if (mode !== "novideo") {
+    vid.currentTime = tNow;
+    vid.playbackRate = speed;
+    vid.play().catch(() => {});
+  }
+});
+document.getElementById("btnPause").addEventListener("click", () => {
+  playing = false;
+  vid.pause();
+});
+document.getElementById("btnRestart").addEventListener("click", () => {
+  tNow = 0;
+  playing = true;
+  if (mode !== "novideo") {
+    vid.currentTime = 0;
+    vid.playbackRate = speed;
+    vid.play().catch(() => {});
+  }
+});
+document.getElementById("btnSlow").addEventListener("click", (e) => {
+  speed = speed === 1.0 ? 0.5 : 1.0;
+  vid.playbackRate = speed;
+  e.target.textContent = `Velocidad: ${speed.toFixed(1)}×`;
+});
+
+slTime.addEventListener("input", () => {
+  playing = false;
+  vid.pause();
+  tNow = Number(slTime.value) / 1000;
+  if (mode !== "novideo") vid.currentTime = tNow;
+  drawFrameAt(tNow);
+});
+[slFps, slDelay, slCast].forEach(s => s.addEventListener("input", syncOut));
+
+document.getElementById("btnCopy").addEventListener("click", () => {
+  navigator.clipboard?.writeText(outJson.textContent);
+  const b = document.getElementById("btnCopy");
+  b.textContent = "¡Copiado!";
+  setTimeout(() => b.textContent = "Copiar JSON", 1200);
+});
+
+selectHero("tobal").then(() => requestAnimationFrame(tick));
+</script>
+</body>
+</html>
