@@ -147,10 +147,11 @@ let lastTs = 0;
 
 async function loadHero(id) {
   if (!DATA[id]) {
-    const res = await fetch(`media_totem/${id}_hoja.json`);
+    const bust = Date.now();
+    const res = await fetch(`media_totem/${id}_hoja.json?v=${bust}`);
     const meta = await res.json();
     const img = new Image();
-    img.src = `media_totem/${id}_hoja.png`;
+    img.src = `media_totem/${id}_hoja.png?v=${bust}`;
     await new Promise(r => { img.onload = r; });
     DATA[id] = { meta, img };
   }
