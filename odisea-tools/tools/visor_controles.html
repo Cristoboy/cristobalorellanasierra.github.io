@@ -335,7 +335,7 @@ function changeSelectedScale(delta) {
   }
   const w = hudWidgets[selectedWidget];
   w.escala = Math.round(Math.max(0.5, Math.min(2.5, w.escala + delta)) * 100) / 100;
-  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
   document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
   syncHudButtonsUI();
 }
@@ -357,14 +357,14 @@ function toggleEditHud() {
 }
 function toggleUngroupWheel() {
   ungroupWheel = !ungroupWheel;
-  localStorage.setItem("odisea_ungroup_wheel", ungroupWheel ? "1" : "0");
+  localStorage.setItem("odisea_ungroup_wheel_v2", ungroupWheel ? "1" : "0");
   if (ungroupWheel) {
     ensureUngroupedButtons();
     if (!editHud) toggleEditHud();
   }
   selectedWidget = null;
   syncHudButtonsUI();
-  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
   document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
   addLog(ungroupWheel ? "Rueda de combate desagrupada: mueve □, △, ○, ✕ y Lock por separado." : "Rueda de combate agrupada.", "#58c7f3");
 }
@@ -375,8 +375,8 @@ document.getElementById("btn-ungroup-wheel-2").onclick = toggleUngroupWheel;
 document.getElementById("btn-reset-hud").onclick = () => {
   hudWidgets = JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
   ungroupWheel = false;
-  localStorage.setItem("odisea_ungroup_wheel", "0");
-  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  localStorage.setItem("odisea_ungroup_wheel_v2", "0");
+  localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
   selectedWidget = null;
   syncHudButtonsUI();
   document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
@@ -647,8 +647,8 @@ const DEFAULT_HUD_WIDGETS = {
   astral: { x: 1236, y: 421, escala: 1 },
   mapa: { x: 1136, y: 87, escala: 2.06 },
 };
-let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
-let ungroupWheel = localStorage.getItem("odisea_ungroup_wheel") === "1";
+let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets_v2") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
+let ungroupWheel = localStorage.getItem("odisea_ungroup_wheel_v2") === "1";
 let editHud = false;
 let selectedWidget = null;
 let dragWidget = null;
@@ -802,7 +802,7 @@ canvas.addEventListener("pointermove", (e) => {
     const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
     const next = Math.round(Math.max(0.5, Math.min(2.5, pinchStartScale * (dist / pinchStartDist))) * 100) / 100;
     hudWidgets[selectedWidget].escala = next;
-    localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+    localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
     syncHudButtonsUI();
     return;
   }
@@ -810,7 +810,7 @@ canvas.addEventListener("pointermove", (e) => {
     const w = hudWidgets[dragWidget.key];
     w.x = Math.round(Math.max(20, Math.min(1260, p.x + dragWidget.dx)));
     w.y = Math.round(Math.max(20, Math.min(700, p.y + dragWidget.dy)));
-    localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+    localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
     return;
   }
   if (state.joyActive) updateJoy(p);
