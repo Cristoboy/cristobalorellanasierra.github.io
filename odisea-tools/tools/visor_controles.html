@@ -1348,25 +1348,7 @@ function loop(now) {
     }
 
     // Joystick
-    if (state.astralOpen) {
-    const distC = Math.hypot(p.x - 640, p.y - 340);
-    if (distC <= 46) {
-      activateAstralDot({ name: "Habilidad Dual", col: "#f0c96a" }, "Centro Dual");
-      return;
-    }
-    for (const d of getAstralSlots()) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.2) {
-        activateAstralDot(d, "Rueda Astral");
-        return;
-      }
-    }
-    if (distC > 210) {
-      state.astralOpen = false;
-      addLog("Rueda Astral → CERRADA (toque fuera)", "#c084fc");
-      return;
-    }
-  }
-  const joy = getJoyCenter();
+    const joy = getJoyCenter();
     ctx.strokeStyle = (editHud && selectedWidget === "mover") ? "#58c7f3" : "rgba(255,255,255,0.28)";
     ctx.lineWidth = (editHud && selectedWidget === "mover") ? 3.5 : 2.5;
     ctx.beginPath(); ctx.arc(joy.x, joy.y, joy.r, 0, Math.PI * 2); ctx.stroke();
