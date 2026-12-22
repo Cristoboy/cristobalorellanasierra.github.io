@@ -91,7 +91,7 @@
         <option value="lian">Elian (Arco)</option>
       </select>
     </label>
-    <button id="btn-mode-touch" class="active">Mostrar HUD Táctil</button>
+    <button id="btn-mode-touch" class="active">HUD: Táctil</button>
     <button id="btn-edit-hud">Reacomodar HUD: OFF</button>
     <button id="btn-ungroup-wheel">Desagrupar rueda: OFF</button>
     <button id="btn-reset-hud">Restaurar HUD</button>
@@ -219,9 +219,10 @@ loadIcon("esp_tobal", "../assets/ui/hud_estilos/espada_gemas/espada_fuego.png");
 loadIcon("esp_ryo", "../assets/ui/hud_estilos/escudo_posturas/escudo.png");
 loadIcon("esp_lian", "../assets/ui/hud_estilos/carcaj_flechas/carcaj_vacio.png");
 loadIcon("rueda_astral", "../assets/ui/rueda/rueda_astral_aprobada.png");
-loadIcon("rueda_astral", "../assets/ui/rueda/rueda_astral_aprobada.png");
+["btn_cuadrado.png", "btn_triangulo.png", "btn_circulo.png", "btn_x.png"].forEach(n => loadIcon(n, `../assets/ui/pad/${n}`));
 
 let buttonMap = JSON.parse(localStorage.getItem("odisea_btn_map") || "null") || { ...DEFAULT_MAP };
+let hudMode = "touch"; // "touch" | "gamepad" | "none"
 let showTouch = true;
 let activeChar = "tobal";
 const chars = ["tobal", "ryo", "lian"];
@@ -299,9 +300,13 @@ document.getElementById("char-select").onchange = (e) => {
   addLog(`Personaje: ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
 };
 document.getElementById("btn-mode-touch").onclick = (e) => {
-  showTouch = !showTouch;
-  e.target.classList.toggle("active", showTouch);
-  e.target.textContent = showTouch ? "Mostrar HUD Táctil" : "Solo Arena (Sin Táctil)";
+  const order = ["touch", "gamepad", "none"];
+  hudMode = order[(order.indexOf(hudMode) + 1) % order.length];
+  showTouch = hudMode === "touch";
+  if (!showTouch && editHud) toggleEditHud();
+  e.target.classList.toggle("active", hudMode !== "none");
+  e.target.textContent = hudMode === "touch" ? "HUD: Táctil" : (hudMode === "gamepad" ? "HUD: Control (PS5)" : "HUD: Oculto");
+  addLog(`Vista cambiada a: ${e.target.textContent}`, "#58c7f3");
 };
 function syncHudButtonsUI() {
   const b1 = document.getElementById("btn-edit-hud");
@@ -1369,6 +1374,111 @@ state.charWheelMoved = false;
       ctx.fillStyle = isSel ? "#0f131c" : "#fff";
       ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(s.label, sx, sy + 4);
+    }
+  }
+
+  if (state.ordersOpen) {
+    ctx.fillStyle = "rgba(8, 11, 18, 0.72)";
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(640, 340, 130, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("ÓRDENES COMBINADAS (L3)", 640, 344);
+    const ords = [
+      { n: "Atacar (↑)", dx: 0, dy: -90 },
+      { n: "Juntar (→)", dx: 90, dy: 0 },
+      { n: "Defender (↓)", dx: 0, dy: 90 },
+      { n: "Curar (←)", dx: -90, dy: 0 },
+    ];
+    for (const o of ords) {
+      ctx.fillStyle = "rgba(25, 32, 48, 0.92)";
+      ctx.beginPath(); ctx.arc(640 + o.dx, 340 + o.dy, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 10px sans-serif";
+      ctx.fillText(o.n, 640 + o.dx, 340 + o.dy + 3);
+    }
+  }
+
+  if (hudMode === "gamepad") {
+    // Tarjetas arriba izquierda y Minimapa arriba derecha
+    const cards = [
+      { x: 144, y: 74, w: 220, h: 56, label: `${sk.name} (Activo)`, col: sk.color },
+      { x: 329, y: 62, w: 94, h: 42, label: "Compa 1", col: "#64748b" },
+      { x: 431, y: 62, w: 94, h: 42, label: "Compa 2", col: "#64748b" },
+    ];
+    for (const c of cards) {
+      ctx.fillStyle = "rgba(18, 23, 35, 0.78)"; ctx.strokeStyle = c.col; ctx.lineWidth = 2;
+      ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
+      ctx.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
+      ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(c.label, c.x, c.y + 4);
+    }
+    ctx.fillStyle = "rgba(15, 20, 32, 0.75)"; ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(1122, 103, 56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.fillText("Mapa", 1122, 107);
+
+    // Cruz izquierda (202, 513): arma especial + D-Pad L2
+    const espImg = ICONS[`esp_${activeChar}`];
+    if (espImg && espImg.complete && espImg.naturalWidth) {
+      ctx.drawImage(espImg, 202 - 64, 513 - 64, 128, 128);
+    }
+    const gDirs = [
+      { dir: "up", dx: 0, dy: -74 }, { dir: "right", dx: 74, dy: 0 },
+      { dir: "down", dx: 0, dy: 74 }, { dir: "left", dx: -74, dy: 0 },
+    ];
+    for (const o of gDirs) {
+      const cfg = ESP_CFG[activeChar][o.dir];
+      const on = activeChar === "tobal" ? espState.tobalGems[o.dir]
+        : (activeChar === "lian" ? espState.lianArrow === o.dir : espState.ryoPosture === o.dir);
+      ctx.fillStyle = on ? cfg.col : (state.guarding ? "rgba(24, 34, 56, 0.92)" : "rgba(15, 19, 30, 0.65)");
+      ctx.beginPath(); ctx.arc(202 + o.dx, 513 + o.dy, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = on ? "#fff" : cfg.col; ctx.lineWidth = on ? 3 : 2; ctx.stroke();
+      ctx.fillStyle = on ? "#0f131c" : "#e5ecf6"; ctx.font = "bold 10px sans-serif";
+      ctx.fillText(cfg.name, 202 + o.dx, 513 + o.dy + 3);
+    }
+    ctx.fillStyle = state.guarding ? "#60a5fa" : "#94a3b8"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText(state.guarding ? "L2 ON · Elige con D-Pad" : "Mantén L2 + D-Pad", 202, 622);
+
+    // Cinturón abajo al centro (640, 611)
+    const cint = ICONS["cinturon"];
+    if (cint && cint.complete && cint.naturalWidth) {
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(cint, 640 - 190, 611 - 36, 380, 72);
+      ctx.globalAlpha = 1.0;
+    }
+
+    // Rodela derecha PS5 (1102, 499)
+    ctx.fillStyle = "rgba(28, 22, 16, 0.68)";
+    ctx.strokeStyle = state.lockOn ? "#f0c96a" : "rgba(240, 201, 106, 0.4)";
+    ctx.lineWidth = state.lockOn ? 3.5 : 2;
+    ctx.beginPath(); ctx.arc(1102, 499, 118, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = state.lockOn ? "#f0c96a" : "#94a3b8"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText(state.lockOn ? `R2 ON · Pág ${state.pagina + 1}/2` : "Mantén R2 (Postura/Lock)", 1102, 636);
+
+    const padBtns = [
+      { dx: -76, dy: 0, ico: sk.sq_ico, pad: "btn_cuadrado.png", lbl: state.lockOn ? sk.p1_sq : "Básico", col: "#60a5fa" },
+      { dx: 0, dy: -76, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, pad: "btn_triangulo.png", lbl: !state.lockOn ? "Fuerte" : (state.pagina === 0 ? sk.p1_tri : sk.p2_tri), col: "#fbbf24" },
+      { dx: 76, dy: 0, ico: sk.circ_ico, pad: "btn_circulo.png", lbl: sk.nv10, col: "#f472b6" },
+      { dx: 0, dy: 76, ico: sk.x_ico, pad: "btn_x.png", lbl: "Acción/Combo", col: "#e5e7eb" },
+    ];
+    for (const pb of padBtns) {
+      const bx = 1102 + pb.dx, by = 499 + pb.dy;
+      ctx.fillStyle = "rgba(15, 19, 30, 0.9)";
+      ctx.beginPath(); ctx.arc(bx, by, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pb.col; ctx.lineWidth = 2.5; ctx.stroke();
+      const img = ICONS[pb.ico];
+      if (img && img.complete && img.naturalWidth) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(bx, by, 27, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(img, bx - 22, by - 22, 44, 44);
+        ctx.restore();
+      }
+      const pImg = ICONS[pb.pad];
+      if (pImg && pImg.complete && pImg.naturalWidth) {
+        ctx.drawImage(pImg, bx + 12, by + 10, 20, 20);
+      }
+      ctx.fillStyle = "#fff"; ctx.font = "bold 10px sans-serif";
+      ctx.fillText(pb.lbl, bx, by + 41);
     }
   }
 
