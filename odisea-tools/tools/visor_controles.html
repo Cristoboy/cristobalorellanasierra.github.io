@@ -219,6 +219,7 @@ loadIcon("esp_tobal", "../assets/ui/hud_estilos/espada_gemas/espada_fuego.png");
 loadIcon("esp_ryo", "../assets/ui/hud_estilos/escudo_posturas/escudo.png");
 loadIcon("esp_lian", "../assets/ui/hud_estilos/carcaj_flechas/carcaj_vacio.png");
 loadIcon("rueda_astral", "../assets/ui/rueda/rueda_astral_aprobada.png");
+loadIcon("rueda_astral", "../assets/ui/rueda/rueda_astral_aprobada.png");
 
 let buttonMap = JSON.parse(localStorage.getItem("odisea_btn_map") || "null") || { ...DEFAULT_MAP };
 let showTouch = true;
@@ -413,10 +414,13 @@ function triggerPress(btnName) {
     return;
   }
 
-  if (state.astralOpen && ["ataque_cuadrado", "ataque_triangulo", "habilidad_nv10", "accion_combo"].includes(act)) {
-    const mapIdx = { ataque_triangulo: 0, habilidad_nv10: 1, accion_combo: 2, ataque_cuadrado: 3 };
-    const dot = getAstralSlots()[mapIdx[act]];
-    if (dot) activateAstralDot(dot, "Mando");
+  if (state.astralOpen && act === "accion_combo") {
+    pulsarCentroAstral("Mando ✕");
+    return;
+  }
+  if (state.astralOpen && ["ataque_cuadrado", "ataque_triangulo", "habilidad_nv10"].includes(act)) {
+    const mapId = { ataque_triangulo: "ryo", habilidad_nv10: "lian", ataque_cuadrado: "tobal" };
+    encenderDote(mapId[act], "Mando");
     return;
   }
 
@@ -779,18 +783,23 @@ canvas.addEventListener("pointerdown", (e) => {
   if (state.astralOpen) {
     const distC = Math.hypot(p.x - 640, p.y - 340);
     if (distC <= 46) {
-      activateAstralDot({ name: "Habilidad Dual", col: "#f0c96a" }, "Centro Dual");
+      pulsarCentroAstral("Táctil Centro");
       return;
     }
     for (const d of getAstralSlots()) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.2) {
-        activateAstralDot(d, "Rueda Astral");
+      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.25) {
+        if (!astralWheel.armado) {
+          encenderDote(d.id, "Táctil");
+          astralWheel.dragFrom = d.id;
+          astralWheel.dragPos = p;
+        }
         return;
       }
     }
     if (distC > 210) {
       state.astralOpen = false;
-      addLog("Rueda Astral → CERRADA (toque fuera)", "#c084fc");
+      astralWheel.dragFrom = null;
+      addLog("Rueda Astral → CERRADA (los relojes siguen corriendo)", "#c084fc");
       return;
     }
   }
@@ -820,8 +829,12 @@ canvas.addEventListener("pointerdown", (e) => {
       } else if (b.id === "TOUCH_GUARD") {
         state.touchGuard = true;
       } else if (b.id === "TOUCH_ASTRAL") {
-        state.astralOpen = !state.astralOpen;
-        addLog(`Táctil Astral → ${state.astralOpen ? "ABIERTA" : "CERRADA"}`, "#c084fc");
+        if (state.astralOpen) {
+          state.astralOpen = false;
+          addLog("Táctil Astral → CERRADA", "#c084fc");
+        } else {
+          state.touchAstralTime = 0;
+        }
       } else if (b.id === "TOUCH_LIBRO") {
         addLog("Táctil Libro pulsado", "#f0c96a");
       } else {
@@ -833,24 +846,6 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 function updateJoy(p) {
-  if (state.astralOpen) {
-    const distC = Math.hypot(p.x - 640, p.y - 340);
-    if (distC <= 46) {
-      activateAstralDot({ name: "Habilidad Dual", col: "#f0c96a" }, "Centro Dual");
-      return;
-    }
-    for (const d of getAstralSlots()) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.2) {
-        activateAstralDot(d, "Rueda Astral");
-        return;
-      }
-    }
-    if (distC > 210) {
-      state.astralOpen = false;
-      addLog("Rueda Astral → CERRADA (toque fuera)", "#c084fc");
-      return;
-    }
-  }
   const joy = getJoyCenter();
   const dx = p.x - joy.x, dy = p.y - joy.y;
   const d = Math.hypot(dx, dy);
@@ -877,6 +872,10 @@ canvas.addEventListener("pointermove", (e) => {
     localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
     return;
   }
+  if (astralWheel.dragFrom) {
+    astralWheel.dragPos = p;
+    return;
+  }
   if (state.joyActive) updateJoy(p);
 });
 
@@ -889,6 +888,22 @@ canvas.addEventListener("wheel", (e) => {
 window.addEventListener("pointerup", (e) => {
   activePointers.delete(e.pointerId);
   if (activePointers.size < 2) pinchStartDist = 0;
+  if (astralWheel.dragFrom) {
+    const p = toCanvasCoords(e);
+    for (const d of getAstralSlots()) {
+      if (d.id !== astralWheel.dragFrom && Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.35) {
+        juntarDotes(astralWheel.dragFrom, d.id);
+        break;
+      }
+    }
+    astralWheel.dragFrom = null;
+  }
+  if (state.touchAstralTime >= 0) {
+    if (state.touchAstralTime < 0.3) {
+      encenderDote(activeChar, "Toque corto Astral");
+    }
+    state.touchAstralTime = -1;
+  }
   if (dragWidget) {
     dragWidget = null;
     document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
@@ -925,21 +940,95 @@ function drawVectorIcon(type, x, y, r, col) {
   ctx.restore();
 }
 
+const astralWheel = {
+  tiempoDote: { ryo: 0, lian: 0, tobal: 0 },
+  grupo: [],
+  ultimoEncendido: "",
+  armado: false,
+  setArmado: [],
+  tArmado: 0,
+  fxT: 99,
+  fxTipo: "",
+  PERIODO: 2.4,
+  VENTANA: 0.22,
+  VUELTAS_MAX: 3,
+  DURACION: 12.0,
+  dragFrom: null,
+  dragPos: { x: 640, y: 340 },
+};
+state.touchAstralTime = -1;
+
 function getAstralSlots() {
-  const cx = 640, cy = 340, rad = 128;
-  const dots = [
-    { name: "Dote León (△)", ico: "tot_leon.png", col: "#f59e0b", dx: 0, dy: -rad },
-    { name: "Dote Dragón (○)", ico: "tot_dragon_piedra.png", col: "#58c7f3", dx: rad, dy: 0 },
-    { name: "Dote Lobo (✕)", ico: "tot_lobo.png", col: "#4ade80", dx: 0, dy: rad },
-    { name: "Dote Rayo (□)", ico: "tot_leon.png", col: "#c084fc", dx: -rad, dy: 0 },
+  const cx = 640, cy = 340, rad = 122;
+  const defs = [
+    { id: "ryo", name: "Ryomi (Dragón)", ico: "tot_dragon_piedra.png", col: "#f59e0b", ang: -Math.PI / 2 },
+    { id: "lian", name: "Elian (Lobo)", ico: "tot_lobo.png", col: "#4ade80", ang: Math.PI / 6 },
+    { id: "tobal", name: "Tobal (León)", ico: "tot_leon.png", col: "#58c7f3", ang: (5 * Math.PI) / 6 },
   ];
-  return dots.map(d => ({ ...d, x: cx + d.dx, y: cy + d.dy, r: 34 }));
+  return defs.map(d => ({
+    ...d,
+    x: cx + Math.cos(d.ang) * rad,
+    y: cy + Math.sin(d.ang) * rad,
+    r: 36,
+    t: astralWheel.tiempoDote[d.id] || 0,
+  }));
 }
-function activateAstralDot(dot, src) {
-  state.attacking = 0.7;
-  state.attackLabel = `★ ${dot.name}`;
+function encenderDote(id, src) {
+  if (astralWheel.armado) return;
+  astralWheel.tiempoDote[id] = astralWheel.DURACION;
+  astralWheel.ultimoEncendido = id;
+  addLog(`${src} → Dote de ${CHAR_SKILLS[id].name} ENCENDIDO (12s)`, CHAR_SKILLS[id].color);
+}
+function juntarDotes(a, b) {
+  if (a === b || astralWheel.tiempoDote[a] <= 0 || astralWheel.tiempoDote[b] <= 0 || astralWheel.armado) return;
+  if (!astralWheel.grupo.length) astralWheel.grupo = [a, b];
+  else {
+    if (!astralWheel.grupo.includes(a)) astralWheel.grupo.push(a);
+    if (!astralWheel.grupo.includes(b)) astralWheel.grupo.push(b);
+  }
+  const names = astralWheel.grupo.map(id => CHAR_SKILLS[id].name).join(" + ");
+  addLog(`Conectados para Dual: ${names} (toca DUAL/✕ para anillos)`, "#a855f7");
+}
+function astralAlineado() {
+  if (!astralWheel.armado) return false;
+  const t = astralWheel.tArmado % astralWheel.PERIODO;
+  return Math.abs(t - astralWheel.PERIODO / 2) < astralWheel.VENTANA;
+}
+function lanzarAstral(potenciada) {
+  const s = [...astralWheel.setArmado];
+  const names = s.map(id => CHAR_SKILLS[id].name).join(" + ");
+  astralWheel.fxTipo = potenciada ? "pot" : "norm";
+  astralWheel.fxT = 0;
+  for (const id of s) astralWheel.tiempoDote[id] = 0;
+  astralWheel.armado = false;
+  astralWheel.grupo = [];
   state.astralOpen = false;
-  addLog(`${src} → ¡${dot.name} activado!`, dot.col);
+  state.attacking = 0.85;
+  state.attackLabel = `${potenciada ? "★ POTENCIADA" : "Normal"}: ${names}`;
+  addLog(`¡${s.length >= 2 ? "DUAL" : "DOTE"} ${potenciada ? "POTENCIADA" : "NORMAL"} (${names})!`, potenciada ? "#f0c96a" : "#38bdf8");
+}
+function pulsarCentroAstral(src) {
+  if (!astralWheel.armado) {
+    let s = astralWheel.grupo.length >= 2 ? [...astralWheel.grupo] : [];
+    if (!s.length) {
+      const enc = ["ryo", "lian", "tobal"].filter(id => astralWheel.tiempoDote[id] > 0);
+      if (!enc.length) { addLog(`${src} → Enciende al menos 1 Dote primero.`, "#94a3b8"); return; }
+      s = enc.includes(astralWheel.ultimoEncendido) ? [astralWheel.ultimoEncendido] : [enc[enc.length - 1]];
+    }
+    astralWheel.armado = true;
+    astralWheel.setArmado = s;
+    astralWheel.tArmado = 0;
+    addLog(`${src} → Anillos en marcha (${s.map(id => CHAR_SKILLS[id].name).join("+")}), ¡toca en el aro dorado!`, "#a855f7");
+    return;
+  }
+  if (astralAlineado()) {
+    lanzarAstral(true);
+  } else {
+    astralWheel.fxTipo = "fallo";
+    astralWheel.fxT = 0;
+    astralWheel.armado = false;
+    addLog(`${src} → FALLO de timing (fuera del aro dorado)`, "#f87171");
+  }
 }
 
 let lastT = performance.now();
@@ -953,6 +1042,26 @@ function loop(now) {
   if (state.touchRunTime >= 0) {
     state.touchRunTime += dt;
     if (state.touchRunTime >= 0.28) state.touchRunActive = true;
+  }
+  if (state.touchAstralTime >= 0) {
+    state.touchAstralTime += dt;
+    if (state.touchAstralTime >= 0.3) {
+      state.touchAstralTime = -1;
+      state.astralOpen = true;
+      addLog("Táctil Astral (mantener 0.3s) → Rueda ABIERTA", "#c084fc");
+    }
+  }
+  for (const id of ["ryo", "lian", "tobal"]) {
+    if (astralWheel.tiempoDote[id] > 0) astralWheel.tiempoDote[id] = Math.max(0, astralWheel.tiempoDote[id] - dt);
+  }
+  astralWheel.grupo = astralWheel.grupo.filter(id => astralWheel.tiempoDote[id] > 0);
+  if (astralWheel.grupo.length < 2) astralWheel.grupo = [];
+  astralWheel.fxT += dt;
+  if (astralWheel.armado) {
+    astralWheel.tArmado += dt;
+    astralWheel.setArmado = astralWheel.setArmado.filter(id => astralWheel.tiempoDote[id] > 0);
+    if (!astralWheel.setArmado.length) astralWheel.armado = false;
+    else if (astralWheel.tArmado >= astralWheel.PERIODO * astralWheel.VUELTAS_MAX) lanzarAstral(false);
   }
 
   const sk = CHAR_SKILLS[activeChar];
@@ -1002,6 +1111,18 @@ function loop(now) {
     state.facing = Math.atan2(tg.y - state.y, tg.x - state.x);
   }
 
+  if (astralWheel.tiempoDote[activeChar] > 0) {
+    const aPulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.01);
+    ctx.strokeStyle = sk.color; ctx.lineWidth = 3 + aPulse * 2;
+    ctx.beginPath(); ctx.arc(state.x, state.y, 33 + aPulse * 5, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (astralWheel.fxT < 0.7) {
+    const k = astralWheel.fxT / 0.7;
+    ctx.strokeStyle = astralWheel.fxTipo === "pot" ? `rgba(240, 201, 106, ${1 - k})`
+      : (astralWheel.fxTipo === "fallo" ? `rgba(248, 113, 113, ${1 - k})` : `rgba(56, 189, 248, ${1 - k})`);
+    ctx.lineWidth = 6 * (1 - k);
+    ctx.beginPath(); ctx.arc(state.x, state.y, 26 + k * 90, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.fillStyle = state.dodging > 0 ? "#4ade80" : sk.color;
   ctx.beginPath(); ctx.arc(state.x, state.y, state.dodging > 0 ? 18 : 22, 0, Math.PI * 2); ctx.fill();
   if (state.guarding) {
@@ -1025,7 +1146,7 @@ function loop(now) {
   }
 
   if (state.astralOpen) {
-    ctx.fillStyle = "rgba(8, 11, 18, 0.74)";
+    ctx.fillStyle = "rgba(8, 11, 18, 0.78)";
     ctx.fillRect(0, 0, 1280, 720);
     const rw = ICONS["rueda_astral"];
     if (rw && rw.complete && rw.naturalWidth) {
@@ -1034,20 +1155,57 @@ function loop(now) {
       ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(640, 340, 175, 0, Math.PI * 2); ctx.stroke();
     }
-    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
-    ctx.strokeStyle = `rgba(240, 201, 106, ${0.4 + 0.5 * pulse})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(640, 340, 34 + pulse * 12, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = "rgba(25, 20, 40, 0.92)";
-    ctx.beginPath(); ctx.arc(640, 340, 36, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("DUAL", 640, 344);
 
-    for (const d of getAstralSlots()) {
-      ctx.fillStyle = "rgba(16, 20, 32, 0.9)";
+    const al = astralAlineado();
+    ctx.strokeStyle = al ? "rgba(255, 220, 90, 0.95)" : "rgba(240, 201, 106, 0.45)";
+    ctx.lineWidth = al ? 5 : 2;
+    ctx.beginPath(); ctx.arc(640, 340, 100, 0, Math.PI * 2); ctx.stroke();
+
+    const slots = getAstralSlots();
+    const byId = Object.fromEntries(slots.map(s => [s.id, s]));
+    if (astralWheel.grupo.length >= 2) {
+      ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 4;
+      ctx.beginPath();
+      astralWheel.grupo.forEach((id, idx) => {
+        const pt = byId[id];
+        if (idx === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.stroke();
+    }
+    if (astralWheel.dragFrom && byId[astralWheel.dragFrom]) {
+      const s0 = byId[astralWheel.dragFrom];
+      ctx.strokeStyle = "#f472b6"; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.lineTo(astralWheel.dragPos.x, astralWheel.dragPos.y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (astralWheel.armado) {
+      const prog = (astralWheel.tArmado % astralWheel.PERIODO) / astralWheel.PERIODO;
+      const rCrece = 36 + prog * (164 - 36);
+      const rCierra = 164 - prog * (164 - 36);
+      ctx.strokeStyle = al ? "#a855f7" : "#38bdf8"; ctx.lineWidth = al ? 5 : 3.5;
+      ctx.beginPath(); ctx.arc(640, 340, rCrece, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = al ? "#a855f7" : "#f472b6"; ctx.lineWidth = al ? 5 : 3.5;
+      ctx.beginPath(); ctx.arc(640, 340, rCierra, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.fillStyle = astralWheel.armado ? "rgba(65, 30, 85, 0.95)" : "rgba(25, 20, 40, 0.92)";
+    ctx.beginPath(); ctx.arc(640, 340, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = al ? "#fde047" : "#f0c96a"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(astralWheel.armado ? "¡TOCA!" : "DUAL", 640, 344);
+
+    for (const d of slots) {
+      ctx.fillStyle = d.t > 0 ? "rgba(32, 48, 82, 0.95)" : "rgba(16, 20, 32, 0.9)";
       ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = d.col; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = d.t > 0 ? d.col : "#475569"; ctx.lineWidth = d.t > 0 ? 3.5 : 2; ctx.stroke();
+      if (d.t > 0) {
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (d.t / astralWheel.DURACION));
+        ctx.stroke();
+      }
       const img = ICONS[d.ico];
       if (img && img.complete && img.naturalWidth) {
         ctx.save();
@@ -1056,8 +1214,11 @@ function loop(now) {
         ctx.restore();
       }
       ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif";
-      ctx.fillText(d.name, d.x, d.y + d.r + 14);
+      ctx.fillText(d.t > 0 ? `${d.name} (${d.t.toFixed(1)}s)` : d.name, d.x, d.y + d.r + 14);
     }
+
+    ctx.fillStyle = "#cbd5e1"; ctx.font = "12px sans-serif";
+    ctx.fillText("1) Toca un personaje para encender  2) Arrastra de uno encendido a otro para conectar  3) Toca DUAL dos veces al cruzarse los anillos", 640, 560);
   }
 
   if (showTouch) {
