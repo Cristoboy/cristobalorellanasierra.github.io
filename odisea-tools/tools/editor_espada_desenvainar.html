@@ -100,6 +100,7 @@
     </label>
 
     <div class="row">
+      <button id="btnApply7_15">Aplicar esta pos. a 7–15</button>
       <button id="btnApplyRest">Aplicar esta pos. a 16–24</button>
       <button id="btnReset">Reiniciar cuadro</button>
     </div>
@@ -112,7 +113,7 @@
 </div>
 
 <script>
-const STORAGE_KEY = "editor_espada_desenvainar_v2";
+const STORAGE_KEY = "editor_espada_desenvainar_v3";
 const bust = Date.now();
 const imgSheet = new Image();
 imgSheet.crossOrigin = "anonymous";
@@ -136,11 +137,26 @@ let curFrame = 16;
 let playing = false;
 let lastTick = 0;
 
+const PRESET_16_24 = {
+  16: { x: 176, y: 182, rot: -5,  scale: 0.90, mangoLayer: "mid",   hojaLayer: "mid" },
+  17: { x: 178, y: 181, rot: 3,   scale: 0.96, mangoLayer: "mid",   hojaLayer: "mid" },
+  18: { x: 234, y: 187, rot: -5,  scale: 0.90, mangoLayer: "mid",   hojaLayer: "mid" },
+  19: { x: 220, y: 181, rot: -4,  scale: 0.94, mangoLayer: "front", hojaLayer: "mid" },
+  20: { x: 220, y: 179, rot: -8,  scale: 0.90, mangoLayer: "front", hojaLayer: "mid" },
+  21: { x: 221, y: 182, rot: -7,  scale: 0.96, mangoLayer: "front", hojaLayer: "mid" },
+  22: { x: 203, y: 176, rot: -18, scale: 0.80, mangoLayer: "mid",   hojaLayer: "mid" },
+  23: { x: 187, y: 168, rot: -10, scale: 0.84, mangoLayer: "front", hojaLayer: "front" },
+  24: { x: 184, y: 173, rot: -2,  scale: 0.88, mangoLayer: "front", hojaLayer: "front" }
+};
+
 function defaultFor(f) {
-  const enabled = f >= 16;
-  const x = f <= 21 ? 184 : 180;
-  const y = f <= 21 ? 186 : 180;
-  return { enabled, locked: false, x, y, rot: 0, scale: 1.0, mangoLayer: "mid", hojaLayer: "mid" };
+  if (PRESET_16_24[f]) {
+    return { enabled: true, locked: true, ...PRESET_16_24[f] };
+  }
+  if (f >= 7 && f <= 15) {
+    return { enabled: true, locked: false, x: 184, y: 185, rot: -5, scale: 0.90, mangoLayer: "mid", hojaLayer: "mid" };
+  }
+  return { enabled: false, locked: false, x: 184, y: 185, rot: 0, scale: 0.90, mangoLayer: "mid", hojaLayer: "mid" };
 }
 
 let state = {};
@@ -337,6 +353,13 @@ document.getElementById("btnCopyPrev").onclick = () => {
   state[curFrame] = { ...state[prev], enabled: true, locked: false };
   selectFrame(curFrame);
 };
+document.getElementById("btnApply7_15").onclick = () => {
+  const s = state[curFrame];
+  for (let f = 7; f <= 15; f++) {
+    if (!state[f].locked) state[f] = { ...s, enabled: true, locked: false };
+  }
+  selectFrame(curFrame);
+};
 document.getElementById("btnApplyRest").onclick = () => {
   const s = state[curFrame];
   for (let f = 16; f <= 24; f++) {
@@ -367,7 +390,7 @@ function loop(ts) {
 imgSheet.onload = draw;
 imgMango.onload = draw;
 imgHoja.onload = draw;
-selectFrame(16);
+selectFrame(7);
 requestAnimationFrame(loop);
 </script>
 </body>
