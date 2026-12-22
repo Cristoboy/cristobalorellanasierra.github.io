@@ -5,34 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
 <title>Editor Espada de Madera — Tobal (desenvainar_frente)</title>
 <style>
-  :root { --bg:#0d111a; --card:#161d2b; --bd:#2a354d; --txt:#e8eefc; --muted:#9fb0d0; --acc:#4ea1ff; --ok:#3ad29f; }
+  :root { --bg:#0d111a; --card:#161d2b; --bd:#2a354d; --txt:#e8eefc; --muted:#9fb0d0; --acc:#4ea1ff; --ok:#3ad29f; --warn:#f5b942; }
   * { box-sizing:border-box; }
   body { margin:0; padding:14px; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   h1 { font-size:17px; margin:0 0 6px; }
-  .sub { font-size:12px; color:var(--muted); margin:0 0 12px; }
-  .wrap { max-width:960px; margin:0 auto; display:grid; grid-template-columns:1fr 340px; gap:14px; }
-  @media (max-width:820px){ .wrap { grid-template-columns:1fr; } }
+  .sub { font-size:12px; color:var(--muted); margin:0 0 10px; }
+  .wrap { max-width:980px; margin:0 auto; display:grid; grid-template-columns:1fr 360px; gap:14px; }
+  @media (max-width:840px){ .wrap { grid-template-columns:1fr; } }
   .card { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:12px; }
   .stage { display:flex; flex-direction:column; align-items:center; gap:10px; }
   canvas { width:100%; max-width:460px; aspect-ratio:1/1; background:radial-gradient(circle at 50% 60%, #1b2438 0%, #0e131e 75%); border:1px solid var(--bd); border-radius:10px; touch-action:none; cursor:grab; image-rendering:pixelated; }
-  canvas:active { cursor:grabbing; }
+  canvas.locked { cursor:not-allowed; border-color:var(--warn); }
+  canvas:active:not(.locked) { cursor:grabbing; }
   .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; justify-content:center; }
-  button { background:#232e44; color:var(--txt); border:1px solid var(--bd); border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; font-weight:600; }
-  button:hover { border-color:var(--acc); }
+  button, select { background:#232e44; color:var(--txt); border:1px solid var(--bd); border-radius:8px; padding:8px 10px; font-size:13px; cursor:pointer; font-weight:600; }
+  button:hover:not(:disabled) { border-color:var(--acc); }
+  button:disabled, input:disabled, select:disabled { opacity:0.45; cursor:not-allowed; }
   button.primary { background:var(--acc); color:#071224; border-color:var(--acc); }
   button.ok { background:var(--ok); color:#062118; border-color:var(--ok); }
+  button.lock-on { background:var(--warn); color:#231600; border-color:var(--warn); }
   .ctrl { display:flex; flex-direction:column; gap:10px; }
   label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
   .lbl-top { display:flex; justify-content:space-between; color:var(--txt); font-weight:600; }
   input[type=range] { width:100%; accent-color:var(--acc); }
-  .dpad { display:grid; grid-template-columns:repeat(3,46px); gap:6px; justify-content:center; }
-  .dpad button { padding:10px 0; font-size:15px; }
-  .frames { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; }
-  .fbtn { padding:6px 0; font-size:12px; border-radius:6px; }
+  .dpad { display:grid; grid-template-columns:repeat(3,52px); gap:6px; justify-content:center; }
+  .dpad button { padding:10px 0; font-size:14px; }
+  .frames { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; width:100%; }
+  .fbtn { padding:6px 0; font-size:12px; border-radius:6px; position:relative; }
   .fbtn.active { background:var(--acc); color:#071224; border-color:var(--acc); }
   .fbtn.has-sw { box-shadow:inset 0 -3px 0 var(--ok); }
+  .fbtn.is-locked::after { content:"🔒"; font-size:9px; position:absolute; top:1px; right:2px; }
   textarea { width:100%; height:110px; background:#090d14; color:#bfe0ff; border:1px solid var(--bd); border-radius:8px; padding:8px; font-family:ui-monospace,monospace; font-size:11px; resize:vertical; }
   .chk { flex-direction:row; align-items:center; gap:8px; color:var(--txt); font-size:13px; font-weight:600; cursor:pointer; }
+  .box { border:1px solid var(--bd); border-radius:8px; padding:8px; background:#111723; display:flex; flex-direction:column; gap:8px; }
 </style>
 </head>
 <body>
@@ -40,7 +45,7 @@
   <div class="card stage">
     <div>
       <h1>Editor de Espada de Madera — Tobal (<code>desenvainar_frente</code>)</h1>
-      <p class="sub">Arrastra la espada en el recuadro para pegarla a la cadera. Los cuadros 1–15 ya la traen dibujada; ajusta 16–24 (o cualquiera que necesites) y copia el JSON.</p>
+      <p class="sub">Ajusta cada cuadro y presiona <strong>🔒 Fijar</strong> para que ya no se mueva por accidente. Puedes poner el <strong>mango</strong> y la <strong>hoja</strong> delante o detrás del cuerpo por separado.</p>
     </div>
     <canvas id="cv" width="256" height="256"></canvas>
     <div class="row">
@@ -53,8 +58,31 @@
   </div>
 
   <div class="card ctrl">
-    <label class="chk"><input id="chkEnabled" type="checkbox" /> Mostrar espada editable en este cuadro</label>
-    <label class="chk"><input id="chkBehindBody" type="checkbox" checked /> Detrás del brazo/cuerpo (encima de la capa roja)</label>
+    <div class="row" style="justify-content:space-between;">
+      <label class="chk"><input id="chkEnabled" type="checkbox" /> Mostrar espada en este cuadro</label>
+      <button id="btnLock">🔓 Sin fijar</button>
+    </div>
+
+    <div class="box">
+      <label>
+        <div class="lbl-top"><span>Capa del Mango / Gema</span></div>
+        <select id="selMangoLayer">
+          <option value="front">Delante de todo (encima de cadera/brazo)</option>
+          <option value="mid">Detrás del brazo/cuerpo (delante de capa roja)</option>
+          <option value="back">Detrás de todo (detrás incluso de capa)</option>
+          <option value="hide">Oculto</option>
+        </select>
+      </label>
+      <label>
+        <div class="lbl-top"><span>Capa de la Hoja / Vaina</span></div>
+        <select id="selHojaLayer">
+          <option value="front">Delante de todo (encima de cadera/brazo)</option>
+          <option value="mid">Detrás del brazo/cuerpo (delante de capa roja)</option>
+          <option value="back">Detrás de todo (detrás incluso de capa)</option>
+          <option value="hide">Oculto</option>
+        </select>
+      </label>
+    </div>
 
     <div class="dpad">
       <div></div><button data-dx="0" data-dy="-1">↑</button><div></div>
@@ -84,14 +112,19 @@
 </div>
 
 <script>
+const STORAGE_KEY = "editor_espada_desenvainar_v2";
 const bust = Date.now();
 const imgSheet = new Image();
 imgSheet.crossOrigin = "anonymous";
 imgSheet.src = `media_totem/tobal_desenvainar_limpio_hoja.png?v=${bust}`;
 
-const imgSword = new Image();
-imgSword.crossOrigin = "anonymous";
-imgSword.src = `media_totem/tobal_espada_madera.png?v=${bust}`;
+const imgMango = new Image();
+imgMango.crossOrigin = "anonymous";
+imgMango.src = `media_totem/tobal_espada_mango.png?v=${bust}`;
+
+const imgHoja = new Image();
+imgHoja.crossOrigin = "anonymous";
+imgHoja.src = `media_totem/tobal_espada_hoja.png?v=${bust}`;
 
 const cv = document.getElementById("cv");
 const ctx = cv.getContext("2d");
@@ -99,19 +132,29 @@ const off = document.createElement("canvas");
 off.width = 256; off.height = 256;
 const octx = off.getContext("2d");
 
-let curFrame = 16; // 1..24
+let curFrame = 16;
 let playing = false;
 let lastTick = 0;
 
-// Default placement matching our scaled 1.48x estimate
 function defaultFor(f) {
   const enabled = f >= 16;
   const x = f <= 21 ? 184 : 180;
   const y = f <= 21 ? 186 : 180;
-  return { enabled, x, y, rot: 0, scale: 1.0, behindBody: true };
+  return { enabled, locked: false, x, y, rot: 0, scale: 1.0, mangoLayer: "mid", hojaLayer: "mid" };
 }
-const state = {};
-for (let f = 1; f <= 24; f++) state[f] = defaultFor(f);
+
+let state = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  if (saved && saved["16"]) state = saved;
+} catch {}
+for (let f = 1; f <= 24; f++) {
+  if (!state[f]) state[f] = defaultFor(f);
+}
+
+function saveLocal() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
 
 const frameGrid = document.getElementById("frameGrid");
 for (let f = 1; f <= 24; f++) {
@@ -131,17 +174,33 @@ function selectFrame(f) {
   const s = state[f];
   document.getElementById("lblFrame").textContent = `Cuadro ${f} / 24`;
   document.getElementById("chkEnabled").checked = s.enabled;
-  document.getElementById("chkBehindBody").checked = s.behindBody;
+  document.getElementById("selMangoLayer").value = s.mangoLayer || "mid";
+  document.getElementById("selHojaLayer").value = s.hojaLayer || "mid";
   document.getElementById("slRot").value = s.rot;
   document.getElementById("rotVal").textContent = `${s.rot}°`;
   document.getElementById("slScale").value = s.scale;
   document.getElementById("scVal").textContent = `${s.scale.toFixed(2)}×`;
+
+  const btnLock = document.getElementById("btnLock");
+  btnLock.textContent = s.locked ? "🔒 Fijado" : "🔓 Sin fijar";
+  btnLock.classList.toggle("lock-on", !!s.locked);
+  cv.classList.toggle("locked", !!s.locked);
+
+  const dis = !!s.locked || !s.enabled;
+  document.getElementById("slRot").disabled = dis;
+  document.getElementById("slScale").disabled = dis;
+  document.getElementById("selMangoLayer").disabled = dis;
+  document.getElementById("selHojaLayer").disabled = dis;
+  document.querySelectorAll(".dpad button").forEach(b => b.disabled = dis);
+
   Array.from(frameGrid.children).forEach((b, i) => {
     const idx = i + 1;
     b.classList.toggle("active", idx === curFrame);
-    b.classList.toggle("has-sw", state[idx].enabled);
+    b.classList.toggle("has-sw", !!state[idx].enabled);
+    b.classList.toggle("is-locked", !!state[idx].locked);
   });
   refreshJson();
+  saveLocal();
   draw();
 }
 
@@ -154,16 +213,26 @@ function refreshJson() {
         y: Math.round(state[f].y),
         rot: state[f].rot,
         scale: Number(state[f].scale.toFixed(2)),
-        behindBody: state[f].behindBody
+        mangoLayer: state[f].mangoLayer,
+        hojaLayer: state[f].hojaLayer
       };
     }
   }
   document.getElementById("outJson").value = JSON.stringify(out, null, 2);
 }
 
+function drawPart(partImg, s) {
+  if (!partImg.complete || !partImg.naturalWidth) return;
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.rot * Math.PI / 180);
+  ctx.scale(s.scale, s.scale);
+  ctx.drawImage(partImg, -partImg.width / 2, -partImg.height / 2);
+  ctx.restore();
+}
+
 function draw() {
   ctx.clearRect(0, 0, 256, 256);
-  // Floor guide at y=242
   ctx.strokeStyle = "rgba(78,161,255,0.28)";
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(0, 242); ctx.lineTo(256, 242); ctx.stroke();
@@ -174,49 +243,42 @@ function draw() {
   const sy = Math.floor(idx / 6) * 256;
 
   const s = state[curFrame];
-  if (!s.enabled || !imgSword.complete || !imgSword.naturalWidth) {
+  if (!s.enabled) {
     ctx.drawImage(imgSheet, sx, sy, 256, 256, 0, 0, 256, 256);
     return;
   }
 
-  if (!s.behindBody) {
-    ctx.drawImage(imgSheet, sx, sy, 256, 256, 0, 0, 256, 256);
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    ctx.rotate(s.rot * Math.PI / 180);
-    ctx.scale(s.scale, s.scale);
-    ctx.drawImage(imgSword, -imgSword.width / 2, -imgSword.height / 2);
-    ctx.restore();
-  } else {
-    // Draw sword first, then composite foreground body (excluding red cape) on top
-    octx.clearRect(0, 0, 256, 256);
-    octx.drawImage(imgSheet, sx, sy, 256, 256, 0, 0, 256, 256);
+  // Layer 1: 'back' (behind everything, even red cape)
+  if (s.hojaLayer === "back") drawPart(imgHoja, s);
+  if (s.mangoLayer === "back") drawPart(imgMango, s);
+
+  // Layer 2: full character (includes red cape)
+  octx.clearRect(0, 0, 256, 256);
+  octx.drawImage(imgSheet, sx, sy, 256, 256, 0, 0, 256, 256);
+  ctx.drawImage(off, 0, 0);
+
+  // Layer 3: 'mid' (in front of red cape, behind non-cape body/arm)
+  if (s.hojaLayer === "mid") drawPart(imgHoja, s);
+  if (s.mangoLayer === "mid") drawPart(imgMango, s);
+
+  // Layer 4: non-cape body/arm on top of 'mid'
+  if (s.hojaLayer === "mid" || s.mangoLayer === "mid") {
     const charData = octx.getImageData(0, 0, 256, 256);
     const d = charData.data;
-
-    // Draw full character (including cape) on main canvas, then sword, then non-cape body
-    ctx.drawImage(off, 0, 0);
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    ctx.rotate(s.rot * Math.PI / 180);
-    ctx.scale(s.scale, s.scale);
-    ctx.drawImage(imgSword, -imgSword.width / 2, -imgSword.height / 2);
-    ctx.restore();
-
-    // Mask out red cape from offscreen copy so non-cape body draws over sword
     for (let p = 0; p < d.length; p += 4) {
-      const a = d[p + 3];
-      if (a > 128) {
-        const r = d[p], g = d[p + 1], b = d[p + 2];
-        if (r > 85 && g < 40 && b < 40) d[p + 3] = 0;
+      if (d[p + 3] > 128 && d[p] > 85 && d[p + 1] < 40 && d[p + 2] < 40) {
+        d[p + 3] = 0;
       }
     }
     octx.putImageData(charData, 0, 0);
     ctx.drawImage(off, 0, 0);
   }
+
+  // Layer 5: 'front' (in front of everything)
+  if (s.hojaLayer === "front") drawPart(imgHoja, s);
+  if (s.mangoLayer === "front") drawPart(imgMango, s);
 }
 
-// Dragging on canvas
 let dragging = false;
 let dragOffX = 0, dragOffY = 0;
 function getCanvasPt(e) {
@@ -227,7 +289,7 @@ function getCanvasPt(e) {
 }
 function onDown(e) {
   const s = state[curFrame];
-  if (!s.enabled) return;
+  if (!s.enabled || s.locked) return;
   playing = false; updatePlayBtn();
   const pt = getCanvasPt(e);
   dragging = true;
@@ -241,6 +303,7 @@ function onMove(e) {
   state[curFrame].x = Math.max(0, Math.min(256, pt.x + dragOffX));
   state[curFrame].y = Math.max(0, Math.min(256, pt.y + dragOffY));
   refreshJson();
+  saveLocal();
   draw();
 }
 function onUp() { dragging = false; }
@@ -253,26 +316,32 @@ window.addEventListener("touchmove", onMove, { passive: false });
 window.addEventListener("touchend", onUp);
 
 document.getElementById("chkEnabled").onchange = e => { state[curFrame].enabled = e.target.checked; selectFrame(curFrame); };
-document.getElementById("chkBehindBody").onchange = e => { state[curFrame].behindBody = e.target.checked; selectFrame(curFrame); };
+document.getElementById("btnLock").onclick = () => { state[curFrame].locked = !state[curFrame].locked; selectFrame(curFrame); };
+document.getElementById("selMangoLayer").onchange = e => { state[curFrame].mangoLayer = e.target.value; selectFrame(curFrame); };
+document.getElementById("selHojaLayer").onchange = e => { state[curFrame].hojaLayer = e.target.value; selectFrame(curFrame); };
 document.getElementById("slRot").oninput = e => { state[curFrame].rot = Number(e.target.value); selectFrame(curFrame); };
 document.getElementById("slScale").oninput = e => { state[curFrame].scale = Number(e.target.value); selectFrame(curFrame); };
 
 document.querySelectorAll(".dpad button[data-dx]").forEach(b => {
   b.onclick = () => {
+    if (state[curFrame].locked) return;
     state[curFrame].x += Number(b.dataset.dx);
     state[curFrame].y += Number(b.dataset.dy);
-    refreshJson(); draw();
+    refreshJson(); saveLocal(); draw();
   };
 });
 
 document.getElementById("btnCopyPrev").onclick = () => {
+  if (state[curFrame].locked) return;
   const prev = Math.max(1, curFrame - 1);
-  state[curFrame] = { ...state[prev], enabled: true };
+  state[curFrame] = { ...state[prev], enabled: true, locked: false };
   selectFrame(curFrame);
 };
 document.getElementById("btnApplyRest").onclick = () => {
   const s = state[curFrame];
-  for (let f = 16; f <= 24; f++) state[f] = { ...s, enabled: true };
+  for (let f = 16; f <= 24; f++) {
+    if (!state[f].locked) state[f] = { ...s, enabled: true, locked: false };
+  }
   selectFrame(curFrame);
 };
 document.getElementById("btnReset").onclick = () => { state[curFrame] = defaultFor(curFrame); selectFrame(curFrame); };
@@ -296,7 +365,8 @@ function loop(ts) {
 }
 
 imgSheet.onload = draw;
-imgSword.onload = draw;
+imgMango.onload = draw;
+imgHoja.onload = draw;
 selectFrame(16);
 requestAnimationFrame(loop);
 </script>
