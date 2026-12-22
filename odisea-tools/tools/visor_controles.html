@@ -444,11 +444,6 @@ function triggerPress(btnName) {
       if (state.lockOn) {
         state.pagina = 1 - state.pagina;
         addLog(`R2 + L1 → Página de habilidades: ${state.pagina + 1}/2`, "#f0c96a");
-      } else {
-        const idx = (chars.indexOf(activeChar) + 1) % chars.length;
-        activeChar = chars[idx];
-        document.getElementById("char-select").value = activeChar;
-        addLog(`L1 → Personaje: ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
       }
       break;
     case "ataque_cuadrado": {
@@ -613,6 +608,63 @@ function readInputs(dt) {
     addLog(`Lock-On → ${targets[state.targetIdx].name}`, "#58c7f3");
   }
   prevHeld["_rx"] = Math.abs(rx) > 0.6;
+
+  const l1Held = isActionHeld("rotar_personaje_pag", held) && !state.lockOn;
+  if (l1Held) {
+    if (state.l1DownTime < 0) { state.l1DownTime = 0; state.charWheelOpen = false; state.charWheelSel = activeChar; state.charWheelMoved = false; }
+    else state.l1DownTime += dt;
+    if (state.l1DownTime >= 0.22 && !state.charWheelOpen) {
+      state.charWheelOpen = true;
+      state.charWheelSel = activeChar;
+      state.charWheelMoved = false;
+      addLog("L1 mantenido → Rueda de personajes abierta", "#f0c96a");
+    }
+    if (state.charWheelOpen) {
+      let cAng = null;
+      if (held["DPAD_UP"]) cAng = -Math.PI / 2;
+      else if (held["DPAD_RIGHT"]) cAng = 0;
+      else if (held["DPAD_DOWN"]) cAng = Math.PI / 2;
+      else if (held["DPAD_LEFT"]) cAng = Math.PI;
+      else if (Math.hypot(mx, my) > 0.35) cAng = Math.atan2(my, mx);
+      if (cAng !== null) {
+        const cSlots = [
+          { id: "tobal", ang: -Math.PI / 2 },
+          { id: "lian", ang: Math.PI / 6 },
+          { id: "ryo", ang: (5 * Math.PI) / 6 },
+        ];
+        let best = cSlots[0], bestD = 99;
+        for (const s of cSlots) {
+          const d = Math.abs(Math.atan2(Math.sin(cAng - s.ang), Math.cos(cAng - s.ang)));
+          if (d < bestD) { bestD = d; best = s; }
+        }
+        state.charWheelSel = best.id;
+        state.charWheelMoved = true;
+      } else if (state.charWheelMoved) {
+        state.charWheelMoved = false;
+        if (state.charWheelSel && state.charWheelSel !== activeChar) {
+          activeChar = state.charWheelSel;
+          document.getElementById("char-select").value = activeChar;
+          addLog(`Stick soltado (L1 aún mantenido) → Cambiado a ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
+        }
+      }
+    }
+  } else if (state.l1DownTime >= 0) {
+    if (state.charWheelOpen) {
+      if (state.charWheelMoved && state.charWheelSel && state.charWheelSel !== activeChar) {
+        activeChar = state.charWheelSel;
+        document.getElementById("char-select").value = activeChar;
+        addLog(`L1 → Cambiado a ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
+      }
+      state.charWheelOpen = false;
+    } else if (state.l1DownTime < 0.22) {
+      const idx = (chars.indexOf(activeChar) + 1) % chars.length;
+      activeChar = chars[idx];
+      document.getElementById("char-select").value = activeChar;
+      addLog(`L1 → Personaje: ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
+    }
+    state.l1DownTime = -1;
+    state.charWheelMoved = false;
+  }
 
   const r1Held = isActionHeld("esquivar_correr", held);
   if (r1Held) {
@@ -924,6 +976,10 @@ window.addEventListener("pointerup", (e) => {
       encenderDote(activeChar, "Toque corto Astral");
     }
     state.touchAstralTime = -1;
+state.l1DownTime = -1;
+state.charWheelOpen = false;
+state.charWheelSel = "tobal";
+state.charWheelMoved = false;
   }
   if (dragWidget) {
     dragWidget = null;
@@ -979,6 +1035,10 @@ const astralWheel = {
   dragPos: { x: 640, y: 340 },
 };
 state.touchAstralTime = -1;
+state.l1DownTime = -1;
+state.charWheelOpen = false;
+state.charWheelSel = "tobal";
+state.charWheelMoved = false;
 
 function getAstralSlots() {
   const cx = 640, cy = 340, rad = 122;
@@ -1069,6 +1129,10 @@ function loop(now) {
     state.touchAstralTime += dt;
     if (state.touchAstralTime >= 0.3) {
       state.touchAstralTime = -1;
+state.l1DownTime = -1;
+state.charWheelOpen = false;
+state.charWheelSel = "tobal";
+state.charWheelMoved = false;
       state.astralOpen = true;
       addLog("Táctil Astral (mantener 0.3s) → Rueda ABIERTA", "#c084fc");
     }
@@ -1283,6 +1347,29 @@ function loop(now) {
 
     ctx.fillStyle = "#cbd5e1"; ctx.font = "12px sans-serif";
     ctx.fillText("1) Toca un personaje para encender  2) Arrastra de uno encendido a otro para conectar  3) Toca DUAL dos veces al cruzarse los anillos", 640, 560);
+  }
+
+  if (state.charWheelOpen) {
+    const cx = hudWidgets.esp.x, cy = hudWidgets.esp.y, cr = 92;
+    ctx.fillStyle = "rgba(12, 16, 26, 0.88)";
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 2.5; ctx.stroke();
+    const cSlots = [
+      { id: "tobal", label: "Tobal", col: "#58c7f3", ang: -Math.PI / 2 },
+      { id: "lian", label: "Elian", col: "#4ade80", ang: Math.PI / 6 },
+      { id: "ryo", label: "Ryomi", col: "#f59e0b", ang: (5 * Math.PI) / 6 },
+    ];
+    for (const s of cSlots) {
+      const sx = cx + Math.cos(s.ang) * 54, sy = cy + Math.sin(s.ang) * 54;
+      const isSel = state.charWheelSel === s.id;
+      const isAct = activeChar === s.id;
+      ctx.fillStyle = isSel ? s.col : "rgba(25, 32, 48, 0.9)";
+      ctx.beginPath(); ctx.arc(sx, sy, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isAct ? "#fff" : s.col; ctx.lineWidth = isSel ? 3.5 : 2; ctx.stroke();
+      ctx.fillStyle = isSel ? "#0f131c" : "#fff";
+      ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(s.label, sx, sy + 4);
+    }
   }
 
   if (showTouch) {
