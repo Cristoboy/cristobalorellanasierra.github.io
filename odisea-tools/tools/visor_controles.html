@@ -584,9 +584,9 @@ function ensureUngroupedButtons() {
   const atk = hudWidgets.ataque;
   const kAtk = atk.escala / 1.39;
   if (!hudWidgets.cuadrado) hudWidgets.cuadrado = { x: Math.round(atk.x - 93 * kAtk), y: Math.round(atk.y), escala: Math.round(kAtk * 100) / 100 };
-  if (!hudWidgets.triangulo) hudWidgets.triangulo = { x: Math.round(atk.x - 3 * kAtk), y: Math.round(atk.y - 92 * kAtk), escala: Math.round(kAtk * 100) / 100 };
-  if (!hudWidgets.circulo) hudWidgets.circulo = { x: Math.round(atk.x + 93 * kAtk), y: Math.round(atk.y + 4 * kAtk), escala: Math.round(kAtk * 100) / 100 };
-  if (!hudWidgets.equis) hudWidgets.equis = { x: Math.round(atk.x + 2 * kAtk), y: Math.round(atk.y + 95 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.triangulo) hudWidgets.triangulo = { x: Math.round(atk.x), y: Math.round(atk.y - 93 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.circulo) hudWidgets.circulo = { x: Math.round(atk.x + 93 * kAtk), y: Math.round(atk.y), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.equis) hudWidgets.equis = { x: Math.round(atk.x), y: Math.round(atk.y + 93 * kAtk), escala: Math.round(kAtk * 100) / 100 };
   if (!hudWidgets.lock) hudWidgets.lock = { x: Math.round(atk.x), y: Math.round(atk.y), escala: Math.round(kAtk * 100) / 100 };
 }
 if (ungroupWheel) {
@@ -605,9 +605,9 @@ function getTouchButtons() {
   const kAtk = atk.escala / 1.39;
   if (ungroupWheel) ensureUngroupedButtons();
   const sq = ungroupWheel ? hudWidgets.cuadrado : { x: atk.x - 93 * kAtk, y: atk.y, escala: kAtk };
-  const tri = ungroupWheel ? hudWidgets.triangulo : { x: atk.x - 3 * kAtk, y: atk.y - 92 * kAtk, escala: kAtk };
-  const circ = ungroupWheel ? hudWidgets.circulo : { x: atk.x + 93 * kAtk, y: atk.y + 4 * kAtk, escala: kAtk };
-  const eq = ungroupWheel ? hudWidgets.equis : { x: atk.x + 2 * kAtk, y: atk.y + 95 * kAtk, escala: kAtk };
+  const tri = ungroupWheel ? hudWidgets.triangulo : { x: atk.x, y: atk.y - 93 * kAtk, escala: kAtk };
+  const circ = ungroupWheel ? hudWidgets.circulo : { x: atk.x + 93 * kAtk, y: atk.y, escala: kAtk };
+  const eq = ungroupWheel ? hudWidgets.equis : { x: atk.x, y: atk.y + 93 * kAtk, escala: kAtk };
   const lk = ungroupWheel ? hudWidgets.lock : { x: atk.x, y: atk.y, escala: kAtk };
   return [
     { id: "□", x: sq.x, y: sq.y, r: 34 * sq.escala, ico: sk.sq_ico, col: "#60a5fa", sub: "□", wKey: ungroupWheel ? "cuadrado" : "ataque" },
