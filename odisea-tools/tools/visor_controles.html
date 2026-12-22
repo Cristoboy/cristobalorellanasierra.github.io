@@ -107,6 +107,7 @@
         <div id="pill-lock" class="pill">Lock-On: OFF</div>
         <div id="pill-pag" class="pill">Pág: 1/2</div>
         <div id="pill-move" class="pill">Estado: Libre</div>
+        <div id="pill-esp" class="pill cyan">Gemas: Fuego</div>
         <div id="pill-wheel" class="pill">Ruedas: Cerradas</div>
       </div>
       <canvas id="arena" width="1280" height="720"></canvas>
@@ -465,6 +466,63 @@ const prevHeld = {};
 window.addEventListener("keydown", (e) => { if (!e.repeat) keys[e.code] = true; });
 window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 
+const ESP_CFG = {
+  tobal: {
+    up: { name: "Fuego", col: "#ef4444" },
+    right: { name: "Hielo", col: "#38bdf8" },
+    down: { name: "Tierra", col: "#a16207" },
+    left: { name: "Viento", col: "#4ade80" },
+  },
+  lian: {
+    up: { name: "Fuego", col: "#ef4444" },
+    right: { name: "Paral.", col: "#facc15" },
+    down: { name: "Veneno", col: "#a855f7" },
+    left: { name: "Normal", col: "#e5e7eb" },
+  },
+  ryo: {
+    up: { name: "Ataque", col: "#ef4444" },
+    right: { name: "Acecho", col: "#a3e635" },
+    down: { name: "Ancla", col: "#d6b88d" },
+    left: { name: "Defens.", col: "#60a5fa" },
+  },
+};
+const espState = {
+  tobalGems: { up: true, right: false, down: false, left: false },
+  lianArrow: "left",
+  ryoPosture: "",
+};
+function toggleEspSlot(dir, srcLabel) {
+  const cfg = ESP_CFG[activeChar][dir];
+  if (activeChar === "tobal") {
+    espState.tobalGems[dir] = !espState.tobalGems[dir];
+    addLog(`${srcLabel} → Gema ${cfg.name}: ${espState.tobalGems[dir] ? "ON" : "OFF"}`, cfg.col);
+  } else if (activeChar === "lian") {
+    espState.lianArrow = dir;
+    addLog(`${srcLabel} → Flecha equipada: ${cfg.name}`, cfg.col);
+  } else {
+    espState.ryoPosture = espState.ryoPosture === dir ? "" : dir;
+    addLog(`${srcLabel} → Postura ${cfg.name}: ${espState.ryoPosture === dir ? "ON" : "OFF"}`, cfg.col);
+  }
+}
+function getEspSlots() {
+  const e = hudWidgets.esp;
+  const d = 34 * e.escala;
+  const r = Math.max(18, 12 * e.escala);
+  const dirs = [
+    { dir: "up", dx: 0, dy: -d },
+    { dir: "right", dx: d, dy: 0 },
+    { dir: "down", dx: 0, dy: d },
+    { dir: "left", dx: -d, dy: 0 },
+  ];
+  return dirs.map(o => {
+    const cfg = ESP_CFG[activeChar][o.dir];
+    const on = activeChar === "tobal" ? espState.tobalGems[o.dir]
+      : activeChar === "lian" ? espState.lianArrow === o.dir
+      : espState.ryoPosture === o.dir;
+    return { dir: o.dir, x: e.x + o.dx, y: e.y + o.dy, r, name: cfg.name, col: cfg.col, on };
+  });
+}
+
 function readInputs(dt) {
   const held = {};
   let mx = state.joyVec.x, my = state.joyVec.y, rx = 0;
@@ -505,10 +563,18 @@ function readInputs(dt) {
     if (gp.buttons[3]?.pressed) held["△"] = true;
     if (gp.buttons[1]?.pressed) held["○"] = true;
     if (gp.buttons[0]?.pressed) held["✕"] = true;
+    if (gp.buttons[12]?.pressed) held["DPAD_UP"] = true;
+    if (gp.buttons[13]?.pressed) held["DPAD_DOWN"] = true;
+    if (gp.buttons[14]?.pressed) held["DPAD_LEFT"] = true;
+    if (gp.buttons[15]?.pressed) held["DPAD_RIGHT"] = true;
   } else {
     gpPill.textContent = "Mando: desconectado (teclado o táctil)";
     gpPill.classList.remove("green");
   }
+  if (keys["ArrowUp"]) held["DPAD_UP"] = true;
+  if (keys["ArrowDown"]) held["DPAD_DOWN"] = true;
+  if (keys["ArrowLeft"]) held["DPAD_LEFT"] = true;
+  if (keys["ArrowRight"]) held["DPAD_RIGHT"] = true;
 
   for (const btn of Object.keys(buttonMap)) {
     if (held[btn] && !prevHeld[btn]) triggerPress(btn);
@@ -545,6 +611,13 @@ function readInputs(dt) {
   }
 
   state.guarding = isActionHeld("guardia", held) || state.touchGuard;
+  const dpadMap = { DPAD_UP: "up", DPAD_DOWN: "down", DPAD_LEFT: "left", DPAD_RIGHT: "right" };
+  for (const [k, dir] of Object.entries(dpadMap)) {
+    if (held[k] && !prevHeld[k] && state.guarding) {
+      toggleEspSlot(dir, "L2 + D-Pad");
+    }
+    prevHeld[k] = !!held[k];
+  }
 
   const len = Math.hypot(mx, my);
   if (len > 0.15) {
@@ -625,6 +698,12 @@ function getTouchButtons() {
 }
 
 function hitTestWidget(p) {
+  for (const s of getEspSlots()) {
+    if (Math.hypot(p.x - s.x, p.y - s.y) <= s.r * 1.2) {
+      toggleEspSlot(s.dir, "Táctil");
+      return;
+    }
+  }
   for (const b of getTouchButtons()) {
     if (b.wKey && Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.15) return b.wKey;
   }
@@ -674,6 +753,12 @@ canvas.addEventListener("pointerdown", (e) => {
     state.joyActive = true;
     updateJoy(p);
     return;
+  }
+  for (const s of getEspSlots()) {
+    if (Math.hypot(p.x - s.x, p.y - s.y) <= s.r * 1.2) {
+      toggleEspSlot(s.dir, "Táctil");
+      return;
+    }
   }
   for (const b of getTouchButtons()) {
     if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2) {
@@ -798,6 +883,17 @@ function loop(now) {
   const pMove = document.getElementById("pill-move");
   pMove.textContent = state.dodging > 0 ? "Esquivando" : (state.running || state.touchRunActive ? "Corriendo" : (state.guarding ? "En guardia" : (state.attacking > 0 ? state.attackLabel : "Libre")));
   pMove.className = "pill" + (state.dodging > 0 || state.running || state.touchRunActive ? " green" : "");
+  const pEsp = document.getElementById("pill-esp");
+  if (pEsp) {
+    if (activeChar === "tobal") {
+      const act = Object.entries(espState.tobalGems).filter(([,v]) => v).map(([k]) => ESP_CFG.tobal[k].name);
+      pEsp.textContent = `Gemas: ${act.length ? act.join(" + ") : "Ninguna"}`;
+    } else if (activeChar === "lian") {
+      pEsp.textContent = `Flecha: ${ESP_CFG.lian[espState.lianArrow].name}`;
+    } else {
+      pEsp.textContent = `Postura: ${espState.ryoPosture ? ESP_CFG.ryo[espState.ryoPosture].name : "Ninguna"}`;
+    }
+  }
   const pWheel = document.getElementById("pill-wheel");
   pWheel.textContent = state.astralOpen ? "Rueda Astral ABIERTA" : (state.ordersOpen ? "Órdenes Combinadas ABIERTA" : (state.comboActive ? `Combo QTE: ${state.comboSeq[state.comboStep]}` : "Ruedas: Cerradas"));
   pWheel.className = "pill" + (state.astralOpen || state.ordersOpen || state.comboActive ? " on" : "");
@@ -864,7 +960,7 @@ function loop(now) {
       ctx.fillText(c.label, c.x, c.y + 4);
     }
 
-    // Arma especial
+    // Arma especial + 4 slots interactivos (L2+DPad o toque directo)
     const espImg = ICONS[`esp_${activeChar}`];
     if (espImg && espImg.complete && espImg.naturalWidth) {
       const sz = 60 * hudWidgets.esp.escala;
@@ -873,6 +969,18 @@ function loop(now) {
         ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2.5;
         ctx.strokeRect(hudWidgets.esp.x - sz / 2, hudWidgets.esp.y - sz / 2, sz, sz);
       }
+    }
+    for (const s of getEspSlots()) {
+      ctx.fillStyle = s.on ? s.col : "rgba(15, 19, 30, 0.85)";
+      ctx.globalAlpha = s.on ? 0.92 : 0.72;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1.0;
+      ctx.strokeStyle = s.on ? "#fff" : s.col;
+      ctx.lineWidth = s.on ? 3 : 2;
+      ctx.stroke();
+      ctx.fillStyle = s.on ? "#0f131c" : "#e5ecf6";
+      ctx.font = "bold 10px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(s.name, s.x, s.y + 3);
     }
 
     // Minimapa
@@ -912,7 +1020,13 @@ function loop(now) {
     ctx.lineWidth = (editHud && selectedWidget === "ataque") ? 3 : 2;
     ctx.beginPath(); ctx.arc(hudWidgets.ataque.x, hudWidgets.ataque.y, 92 * hudWidgets.ataque.escala, 0, Math.PI * 2); ctx.stroke();
 
-    for (const b of getTouchButtons()) {
+    for (const s of getEspSlots()) {
+    if (Math.hypot(p.x - s.x, p.y - s.y) <= s.r * 1.2) {
+      toggleEspSlot(s.dir, "Táctil");
+      return;
+    }
+  }
+  for (const b of getTouchButtons()) {
       ctx.fillStyle = "rgba(15, 19, 30, 0.86)";
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = (editHud && b.wKey && selectedWidget === b.wKey) ? "#58c7f3" : b.col;
