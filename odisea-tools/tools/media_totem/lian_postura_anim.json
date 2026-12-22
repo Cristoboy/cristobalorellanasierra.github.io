@@ -1,0 +1,6 @@
+{
+  "fps": 20,
+  "bucle": false,
+  "alto_ref": 238,
+  "fuente": "AutoSprite «Elian v5», arco_preparar v2 (21-nov, Lucia). Saque la flecha, la puse en la cuerda y tense. 14 cuadros de 256 a 20 fps (0.70 s; la vieja iba a 0.50 s y se sentia mas agil) (se quitaron los cuadros 5-6 del paquete, que salieron rotos, y el final congelado). alto_ref = pelo a pies, el mayor de las 8 direcciones."
+}

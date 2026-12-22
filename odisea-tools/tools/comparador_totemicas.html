@@ -152,7 +152,6 @@ let lastTs = 0;
 
 function sheetKey(id, kind) {
   if (kind === "totemica") return id;
-  if (id === "lian" && kind === "postura") return "lian_gema";
   return `${id}_${kind}`;
 }
 
