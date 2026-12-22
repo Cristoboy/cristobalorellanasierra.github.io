@@ -419,18 +419,18 @@ function triggerPress(btnName) {
     return;
   }
 
-  if (state.ordersOpen && act === "accion_combo") {
+  if (state.ordersOpen && act === "esquivar_correr") {
     const oNames = { up: "Atacar", right: "Juntar", down: "Defender", left: "Curar" };
     if (!state.ordersSel) { addLog("Órdenes → Apunta el Stick Derecho a una orden primero", "#94a3b8"); return; }
     const ord = oNames[state.ordersSel];
     if (state.ordersWho === "todos") {
       state.ordersAssigned = { tobal: ord, ryo: ord, lian: ord };
       state.attackLabel = `★ Grupal: ${ord}`;
-      addLog(`Orden GRUPAL activada → ${ord} (pulsa L3 para salir)`, "#f0c96a");
+      addLog(`R1 → Orden GRUPAL activada: ${ord} (pulsa L3 para salir)`, "#f0c96a");
     } else {
       state.ordersAssigned[state.ordersWho] = ord;
       state.attackLabel = `★ ${CHAR_SKILLS[state.ordersWho].name}: ${ord}`;
-      addLog(`Orden INDIVIDUAL → ${CHAR_SKILLS[state.ordersWho].name}: ${ord} (pulsa L3 para salir)`, CHAR_SKILLS[state.ordersWho].color);
+      addLog(`R1 → Orden INDIVIDUAL (${CHAR_SKILLS[state.ordersWho].name}): ${ord} (pulsa L3 para salir)`, CHAR_SKILLS[state.ordersWho].color);
     }
     state.attacking = 0.65;
     return;
@@ -708,7 +708,7 @@ function readInputs(dt) {
     state.charWheelMoved = false;
   }
 
-  const r1Held = isActionHeld("esquivar_correr", held);
+  const r1Held = isActionHeld("esquivar_correr", held) && !state.ordersOpen;
   if (r1Held) {
     if (state.r1DownTime < 0) { state.r1DownTime = 0; state.r1WasRunning = false; }
     else state.r1DownTime += dt;
@@ -1490,7 +1490,7 @@ state.charWheelMoved = false;
     const whoLbl = state.ordersWho === "todos" ? "GRUPAL (Stick Izq. al centro)" : `INDIVIDUAL: ${CHAR_SKILLS[state.ordersWho].name}`;
     ctx.fillText(`ÓRDENES COMBINADAS (L3) · ${whoLbl}`, 640, 130);
     ctx.fillStyle = "#58c7f3"; ctx.font = "11px sans-serif";
-    ctx.fillText("Cámara lenta 0.25x · Stick Izq=Personaje | Stick Der/Flechas=Orden | ✕=Activar | L3=Salir", 640, 150);
+    ctx.fillText("Cámara lenta 0.25x · Stick Izq=Personaje | Stick Der/Flechas=Orden | R1=Activar | L3=Salir", 640, 150);
 
     // Personajes (Stick Izquierdo)
     const pSlots = [
