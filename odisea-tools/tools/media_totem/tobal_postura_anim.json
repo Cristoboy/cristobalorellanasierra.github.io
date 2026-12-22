@@ -1,7 +1,1 @@
-{
-  "fps": 24,
-  "bucle": false,
-  "alto_ref": 229,
-  "pie_px": 0,
-  "fuente": "AutoSprite Tobal Quieto En Picada: 24 cuadros 256x256 sacando el espadon de acero a dos manos."
-}
+{"fps": 24, "bucle": false, "alto_ref": 229}
