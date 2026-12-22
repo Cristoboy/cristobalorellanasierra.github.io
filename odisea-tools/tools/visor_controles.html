@@ -292,7 +292,11 @@ document.getElementById("btn-export").onclick = () => {
   document.getElementById("json-out").value = JSON.stringify(buttonMap, null, 2);
 };
 document.getElementById("btn-export-hud").onclick = () => {
-  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  if (hudMode === "gamepad") {
+    document.getElementById("json-out").value = JSON.stringify({ modo: "control", widgets: ps5Widgets }, null, 2);
+  } else {
+    document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  }
 };
 document.getElementById("btn-clear-log").onclick = () => { logEl.innerHTML = ""; };
 document.getElementById("char-select").onchange = (e) => {
@@ -325,10 +329,11 @@ function syncHudButtonsUI() {
   });
   const nm = document.getElementById("hud-sel-name");
   const sv = document.getElementById("hud-scale-val");
+  const curMap = hudMode === "gamepad" ? ps5Widgets : hudWidgets;
   if (nm && sv) {
-    if (selectedWidget && hudWidgets[selectedWidget]) {
+    if (selectedWidget && curMap[selectedWidget]) {
       nm.textContent = selectedWidget;
-      sv.textContent = `${hudWidgets[selectedWidget].escala.toFixed(2)}x`;
+      sv.textContent = `${curMap[selectedWidget].escala.toFixed(2)}x`;
     } else {
       nm.textContent = "ninguno";
       sv.textContent = "—";
@@ -336,14 +341,15 @@ function syncHudButtonsUI() {
   }
 }
 function changeSelectedScale(delta) {
-  if (!selectedWidget || !hudWidgets[selectedWidget]) {
+  const curMap = hudMode === "gamepad" ? ps5Widgets : hudWidgets;
+  if (!selectedWidget || !curMap[selectedWidget]) {
     addLog("Primero toca un botón en modo Reacomodar HUD.", "#f0c96a");
     return;
   }
-  const w = hudWidgets[selectedWidget];
-  w.escala = Math.round(Math.max(0.5, Math.min(2.5, w.escala + delta)) * 100) / 100;
-  localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
-  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
+  const w = curMap[selectedWidget];
+  w.escala = Math.round(Math.max(0.5, Math.min(2.8, w.escala + delta)) * 100) / 100;
+  localStorage.setItem(hudMode === "gamepad" ? "odisea_ps5_widgets_v1" : "odisea_hud_widgets_v2", JSON.stringify(curMap));
+  document.getElementById("json-out").value = JSON.stringify(hudMode === "gamepad" ? { modo: "control", widgets: ps5Widgets } : { activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
   syncHudButtonsUI();
 }
 document.getElementById("btn-scale-down").onclick = () => changeSelectedScale(-0.05);
@@ -351,16 +357,17 @@ document.getElementById("btn-scale-up").onclick = () => changeSelectedScale(0.05
 
 function toggleEditHud() {
   editHud = !editHud;
-  if (editHud && !showTouch) {
+  if (editHud && hudMode === "none") {
+    hudMode = "touch";
     showTouch = true;
     const mt = document.getElementById("btn-mode-touch");
     mt.classList.add("active");
-    mt.textContent = "Mostrar HUD Táctil";
+    mt.textContent = "HUD: Táctil";
   }
   document.getElementById("hud-edit-info").style.display = editHud ? "block" : "none";
   if (!editHud) selectedWidget = null;
   syncHudButtonsUI();
-  addLog(editHud ? "Modo Reacomodar HUD activado (arrastra o usa − / +)." : "Modo Reacomodar HUD desactivado.", "#58c7f3");
+  addLog(editHud ? `Modo Reacomodar ${hudMode === "gamepad" ? "Control (con táctil transparente)" : "HUD Táctil"} activado.` : "Modo Reacomodar HUD desactivado.", "#58c7f3");
 }
 function toggleUngroupWheel() {
   ungroupWheel = !ungroupWheel;
@@ -386,7 +393,11 @@ document.getElementById("btn-reset-hud").onclick = () => {
   localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
   selectedWidget = null;
   syncHudButtonsUI();
-  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  if (hudMode === "gamepad") {
+    document.getElementById("json-out").value = JSON.stringify({ modo: "control", widgets: ps5Widgets }, null, 2);
+  } else {
+    document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  }
   addLog("Acomodo HUD restaurado.", "#f0c96a");
 };
 
@@ -435,6 +446,7 @@ function triggerPress(btnName) {
     state.attacking = 0.65;
     return;
   }
+  if (state.ordersOpen && act !== "rueda_ordenes") return;
   if (state.astralOpen && act === "accion_combo") {
     pulsarCentroAstral("Mando ✕");
     return;
@@ -450,9 +462,7 @@ function triggerPress(btnName) {
     }
     return;
   }
-  if (state.astralOpen && act === "ataque_cuadrado") {
-    return; // □ sin efecto en Rueda Astral
-  }
+  if (state.astralOpen && act !== "rueda_astral") return;
 
   switch (act) {
     case "rueda_ordenes":
@@ -637,21 +647,22 @@ function readInputs(dt) {
     prevHeld[btn] = !!held[btn];
   }
 
-  const lockHeld = isActionHeld("lock_postura", held);
-  if (lockHeld !== state.lockOn && !state.lockTactil) {
+  const modalOpen = state.ordersOpen || state.astralOpen;
+  const lockHeld = !modalOpen && isActionHeld("lock_postura", held);
+  if (!modalOpen && lockHeld !== state.lockOn && !state.lockTactil) {
     state.lockOn = lockHeld;
     if (!state.lockOn) state.pagina = 0;
     addLog(`R2 → Lock-On + Postura ${state.lockOn ? "ON" : "OFF"}`, "#58c7f3");
   }
   if (state.lockTactil) state.lockOn = true;
 
-  if (state.lockOn && Math.abs(rx) > 0.6 && !prevHeld["_rx"]) {
+  if (!modalOpen && state.lockOn && Math.abs(rx) > 0.6 && !prevHeld["_rx"]) {
     state.targetIdx = (state.targetIdx + (rx > 0 ? 1 : targets.length - 1)) % targets.length;
     addLog(`Lock-On → ${targets[state.targetIdx].name}`, "#58c7f3");
   }
   prevHeld["_rx"] = Math.abs(rx) > 0.6;
 
-  const l1Held = isActionHeld("rotar_personaje_pag", held) && !state.lockOn;
+  const l1Held = !modalOpen && isActionHeld("rotar_personaje_pag", held) && !state.lockOn;
   if (l1Held) {
     if (state.l1DownTime < 0) { state.l1DownTime = 0; state.charWheelOpen = false; state.charWheelSel = activeChar; state.charWheelMoved = false; }
     else state.l1DownTime += dt;
@@ -708,7 +719,7 @@ function readInputs(dt) {
     state.charWheelMoved = false;
   }
 
-  const r1Held = isActionHeld("esquivar_correr", held) && !state.ordersOpen;
+  const r1Held = isActionHeld("esquivar_correr", held) && !state.ordersOpen && !state.astralOpen;
   if (r1Held) {
     if (state.r1DownTime < 0) { state.r1DownTime = 0; state.r1WasRunning = false; }
     else state.r1DownTime += dt;
@@ -717,13 +728,13 @@ function readInputs(dt) {
       state.r1WasRunning = true; state.running = true;
     }
   } else if (state.r1DownTime >= 0) {
-    if (state.r1DownTime < 0.28) {
+    if (!state.ordersOpen && !state.astralOpen && state.r1DownTime < 0.28) {
       state.dodging = 0.26; addLog("¡Esquiva rápida!", "#4ade80");
     }
     state.r1DownTime = -1; state.running = false;
   }
 
-  state.guarding = isActionHeld("guardia", held) || state.touchGuard;
+  state.guarding = !state.ordersOpen && !state.astralOpen && (isActionHeld("guardia", held) || state.touchGuard);
   const dpadMap = { DPAD_UP: "up", DPAD_DOWN: "down", DPAD_LEFT: "left", DPAD_RIGHT: "right" };
   if (state.astralOpen) {
     // En Rueda Astral: stick izq./D-Pad elige gajo; R1 + stick derecho vincula personajes
@@ -820,6 +831,20 @@ const DEFAULT_HUD_WIDGETS = {
   astral: { x: 1236, y: 421, escala: 1 },
   mapa: { x: 1122, y: 103, escala: 2.41 },
 };
+const DEFAULT_PS5_WIDGETS = {
+  activoCard: { x: 144, y: 74, escala: 1.1 },
+  compa1: { x: 329, y: 62, escala: 1 },
+  compa2: { x: 431, y: 62, escala: 0.99 },
+  mapa: { x: 1122, y: 103, escala: 2.41 },
+  cruz_izq: { x: 202, y: 513, escala: 1 },
+  objetos: { x: 640, y: 611, escala: 1 },
+  rodela: { x: 1102, y: 499, escala: 1 },
+  cuadrado: { x: 1026, y: 499, escala: 1 },
+  triangulo: { x: 1102, y: 423, escala: 1 },
+  circulo: { x: 1178, y: 499, escala: 1 },
+  equis: { x: 1102, y: 575, escala: 1 },
+};
+let ps5Widgets = JSON.parse(localStorage.getItem("odisea_ps5_widgets_v1") || "null") || JSON.parse(JSON.stringify(DEFAULT_PS5_WIDGETS));
 let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets_v2") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
 let ungroupWheel = localStorage.getItem("odisea_ungroup_wheel_v2") === "1";
 let editHud = false;
@@ -870,7 +895,23 @@ function getTouchButtons() {
   ];
 }
 
+function hitTestPs5Widget(p) {
+  for (const k of ["cuadrado", "triangulo", "circulo", "equis"]) {
+    const w = ps5Widgets[k];
+    if (Math.hypot(p.x - w.x, p.y - w.y) <= 32 * w.escala) return k;
+  }
+  if (Math.hypot(p.x - ps5Widgets.rodela.x, p.y - ps5Widgets.rodela.y) <= 118 * ps5Widgets.rodela.escala) return "rodela";
+  if (Math.hypot(p.x - ps5Widgets.cruz_izq.x, p.y - ps5Widgets.cruz_izq.y) <= 95 * ps5Widgets.cruz_izq.escala) return "cruz_izq";
+  if (Math.abs(p.x - ps5Widgets.objetos.x) <= 190 * ps5Widgets.objetos.escala && Math.abs(p.y - ps5Widgets.objetos.y) <= 36 * ps5Widgets.objetos.escala) return "objetos";
+  if (Math.hypot(p.x - ps5Widgets.mapa.x, p.y - ps5Widgets.mapa.y) <= 45 * ps5Widgets.mapa.escala) return "mapa";
+  if (Math.abs(p.x - ps5Widgets.activoCard.x) <= 110 * ps5Widgets.activoCard.escala && Math.abs(p.y - ps5Widgets.activoCard.y) <= 28 * ps5Widgets.activoCard.escala) return "activoCard";
+  if (Math.abs(p.x - ps5Widgets.compa1.x) <= 47 * ps5Widgets.compa1.escala && Math.abs(p.y - ps5Widgets.compa1.y) <= 21 * ps5Widgets.compa1.escala) return "compa1";
+  if (Math.abs(p.x - ps5Widgets.compa2.x) <= 47 * ps5Widgets.compa2.escala && Math.abs(p.y - ps5Widgets.compa2.y) <= 21 * ps5Widgets.compa2.escala) return "compa2";
+  return null;
+}
+
 function hitTestWidget(p) {
+  if (hudMode === "gamepad") return hitTestPs5Widget(p);
   for (const b of getTouchButtons()) {
     if (b.wKey && Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.15) return b.wKey;
   }
@@ -909,11 +950,12 @@ canvas.addEventListener("pointerdown", (e) => {
   const p = toCanvasCoords(e);
   activePointers.set(e.pointerId, p);
   if (editHud) {
-    if (!showTouch) return;
-    if (activePointers.size === 2 && selectedWidget && hudWidgets[selectedWidget]) {
+    if (hudMode === "none") return;
+    const curMap = hudMode === "gamepad" ? ps5Widgets : hudWidgets;
+    if (activePointers.size === 2 && selectedWidget && curMap[selectedWidget]) {
       const pts = [...activePointers.values()];
       pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      pinchStartScale = hudWidgets[selectedWidget].escala;
+      pinchStartScale = curMap[selectedWidget].escala;
       dragWidget = null;
       return;
     }
@@ -921,8 +963,8 @@ canvas.addEventListener("pointerdown", (e) => {
     selectedWidget = key;
     syncHudButtonsUI();
     if (key) {
-      dragWidget = { key, dx: hudWidgets[key].x - p.x, dy: hudWidgets[key].y - p.y };
-      addLog(`Editando: ${key} (${hudWidgets[key].x}, ${hudWidgets[key].y}, escala ${hudWidgets[key].escala})`, "#58c7f3");
+      dragWidget = { key, dx: curMap[key].x - p.x, dy: curMap[key].y - p.y };
+      addLog(`Editando (${hudMode}): ${key} (${curMap[key].x}, ${curMap[key].y}, escala ${curMap[key].escala})`, "#58c7f3");
     }
     return;
   }
@@ -1034,10 +1076,11 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (editHud && dragWidget) {
-    const w = hudWidgets[dragWidget.key];
+    const curMap = hudMode === "gamepad" ? ps5Widgets : hudWidgets;
+    const w = curMap[dragWidget.key];
     w.x = Math.round(Math.max(20, Math.min(1260, p.x + dragWidget.dx)));
     w.y = Math.round(Math.max(20, Math.min(700, p.y + dragWidget.dy)));
-    localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
+    localStorage.setItem(hudMode === "gamepad" ? "odisea_ps5_widgets_v1" : "odisea_hud_widgets_v2", JSON.stringify(curMap));
     return;
   }
   if (astralWheel.dragFrom) {
@@ -1526,85 +1569,116 @@ state.charWheelMoved = false;
   }
 
   if (hudMode === "gamepad") {
+    // Referencia transparente del HUD táctil al reacomodar controles PS5
+    if (editHud) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      const joy = getJoyCenter();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(joy.x, joy.y, joy.r, 0, Math.PI * 2); ctx.stroke();
+      for (const b of getTouchButtons()) {
+        ctx.fillStyle = "rgba(15, 19, 30, 0.8)";
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Tarjetas arriba izquierda y Minimapa arriba derecha
     const cards = [
-      { x: 144, y: 74, w: 220, h: 56, label: `${sk.name} (Activo)`, col: sk.color },
-      { x: 329, y: 62, w: 94, h: 42, label: "Compa 1", col: "#64748b" },
-      { x: 431, y: 62, w: 94, h: 42, label: "Compa 2", col: "#64748b" },
+      { key: "activoCard", x: ps5Widgets.activoCard.x, y: ps5Widgets.activoCard.y, w: 220 * ps5Widgets.activoCard.escala, h: 56 * ps5Widgets.activoCard.escala, label: `${sk.name} (Activo)`, col: sk.color },
+      { key: "compa1", x: ps5Widgets.compa1.x, y: ps5Widgets.compa1.y, w: 94 * ps5Widgets.compa1.escala, h: 42 * ps5Widgets.compa1.escala, label: "Compa 1", col: "#64748b" },
+      { key: "compa2", x: ps5Widgets.compa2.x, y: ps5Widgets.compa2.y, w: 94 * ps5Widgets.compa2.escala, h: 42 * ps5Widgets.compa2.escala, label: "Compa 2", col: "#64748b" },
     ];
     for (const c of cards) {
-      ctx.fillStyle = "rgba(18, 23, 35, 0.78)"; ctx.strokeStyle = c.col; ctx.lineWidth = 2;
+      const isSel = editHud && selectedWidget === c.key;
+      ctx.fillStyle = "rgba(18, 23, 35, 0.78)"; ctx.strokeStyle = isSel ? "#58c7f3" : c.col; ctx.lineWidth = isSel ? 3 : 2;
       ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
       ctx.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
       ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(c.label, c.x, c.y + 4);
     }
-    ctx.fillStyle = "rgba(15, 20, 32, 0.75)"; ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(1122, 103, 56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.fillText("Mapa", 1122, 107);
+    const mrP = 24 * ps5Widgets.mapa.escala;
+    ctx.fillStyle = "rgba(15, 20, 32, 0.75)"; ctx.strokeStyle = (editHud && selectedWidget === "mapa") ? "#58c7f3" : "#f0c96a"; ctx.lineWidth = (editHud && selectedWidget === "mapa") ? 3 : 2;
+    ctx.beginPath(); ctx.arc(ps5Widgets.mapa.x, ps5Widgets.mapa.y, mrP, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.fillText("Mapa", ps5Widgets.mapa.x, ps5Widgets.mapa.y + 4);
 
-    // Cruz izquierda (202, 513): arma especial + D-Pad L2
+    // Cruz izquierda: arma especial + D-Pad L2
+    const cxI = ps5Widgets.cruz_izq.x, cyI = ps5Widgets.cruz_izq.y, scI = ps5Widgets.cruz_izq.escala;
     const espImg = ICONS[`esp_${activeChar}`];
     if (espImg && espImg.complete && espImg.naturalWidth) {
-      ctx.drawImage(espImg, 202 - 64, 513 - 64, 128, 128);
+      ctx.drawImage(espImg, cxI - 64 * scI, cyI - 64 * scI, 128 * scI, 128 * scI);
+    }
+    if (editHud && selectedWidget === "cruz_izq") {
+      ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(cxI, cyI, 96 * scI, 0, Math.PI * 2); ctx.stroke();
     }
     const gDirs = [
-      { dir: "up", dx: 0, dy: -74 }, { dir: "right", dx: 74, dy: 0 },
-      { dir: "down", dx: 0, dy: 74 }, { dir: "left", dx: -74, dy: 0 },
+      { dir: "up", dx: 0, dy: -74 * scI }, { dir: "right", dx: 74 * scI, dy: 0 },
+      { dir: "down", dx: 0, dy: 74 * scI }, { dir: "left", dx: -74 * scI, dy: 0 },
     ];
     for (const o of gDirs) {
       const cfg = ESP_CFG[activeChar][o.dir];
       const on = activeChar === "tobal" ? espState.tobalGems[o.dir]
         : (activeChar === "lian" ? espState.lianArrow === o.dir : espState.ryoPosture === o.dir);
       ctx.fillStyle = on ? cfg.col : (state.guarding ? "rgba(24, 34, 56, 0.92)" : "rgba(15, 19, 30, 0.65)");
-      ctx.beginPath(); ctx.arc(202 + o.dx, 513 + o.dy, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cxI + o.dx, cyI + o.dy, 24 * scI, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = on ? "#fff" : cfg.col; ctx.lineWidth = on ? 3 : 2; ctx.stroke();
       ctx.fillStyle = on ? "#0f131c" : "#e5ecf6"; ctx.font = "bold 10px sans-serif";
-      ctx.fillText(cfg.name, 202 + o.dx, 513 + o.dy + 3);
+      ctx.fillText(cfg.name, cxI + o.dx, cyI + o.dy + 3);
     }
     ctx.fillStyle = state.guarding ? "#60a5fa" : "#94a3b8"; ctx.font = "bold 11px sans-serif";
-    ctx.fillText(state.guarding ? "L2 ON · Elige con D-Pad" : "Mantén L2 + D-Pad", 202, 622);
+    ctx.fillText(state.guarding ? "L2 ON · Elige con D-Pad" : "Mantén L2 + D-Pad", cxI, cyI + 109 * scI);
 
-    // Cinturón abajo al centro (640, 611)
+    // Cinturón abajo al centro
     const cint = ICONS["cinturon"];
     if (cint && cint.complete && cint.naturalWidth) {
+      const cw = 380 * ps5Widgets.objetos.escala, ch = 72 * ps5Widgets.objetos.escala;
       ctx.globalAlpha = 0.9;
-      ctx.drawImage(cint, 640 - 190, 611 - 36, 380, 72);
+      ctx.drawImage(cint, ps5Widgets.objetos.x - cw / 2, ps5Widgets.objetos.y - ch / 2, cw, ch);
       ctx.globalAlpha = 1.0;
+      if (editHud && selectedWidget === "objetos") {
+        ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2.5;
+        ctx.strokeRect(ps5Widgets.objetos.x - cw / 2, ps5Widgets.objetos.y - ch / 2, cw, ch);
+      }
     }
 
-    // Rodela derecha PS5 (1102, 499)
+    // Rodela derecha PS5 + botones independientes
+    const rxP = ps5Widgets.rodela.x, ryP = ps5Widgets.rodela.y, rsP = ps5Widgets.rodela.escala;
     ctx.fillStyle = "rgba(28, 22, 16, 0.68)";
-    ctx.strokeStyle = state.lockOn ? "#f0c96a" : "rgba(240, 201, 106, 0.4)";
-    ctx.lineWidth = state.lockOn ? 3.5 : 2;
-    ctx.beginPath(); ctx.arc(1102, 499, 118, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = (editHud && selectedWidget === "rodela") ? "#58c7f3" : (state.lockOn ? "#f0c96a" : "rgba(240, 201, 106, 0.4)");
+    ctx.lineWidth = (editHud && selectedWidget === "rodela") ? 3.5 : (state.lockOn ? 3.5 : 2);
+    ctx.beginPath(); ctx.arc(rxP, ryP, 118 * rsP, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = state.lockOn ? "#f0c96a" : "#94a3b8"; ctx.font = "bold 11px sans-serif";
-    ctx.fillText(state.lockOn ? `R2 ON · Pág ${state.pagina + 1}/2` : "Mantén R2 (Postura/Lock)", 1102, 636);
+    ctx.fillText(state.lockOn ? `R2 ON · Pág ${state.pagina + 1}/2` : "Mantén R2 (Postura/Lock)", rxP, ryP + 136 * rsP);
 
     const padBtns = [
-      { dx: -76, dy: 0, ico: sk.sq_ico, pad: "btn_cuadrado.png", lbl: state.lockOn ? sk.p1_sq : "Básico", col: "#60a5fa" },
-      { dx: 0, dy: -76, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, pad: "btn_triangulo.png", lbl: !state.lockOn ? "Fuerte" : (state.pagina === 0 ? sk.p1_tri : sk.p2_tri), col: "#fbbf24" },
-      { dx: 76, dy: 0, ico: sk.circ_ico, pad: "btn_circulo.png", lbl: sk.nv10, col: "#f472b6" },
-      { dx: 0, dy: 76, ico: sk.x_ico, pad: "btn_x.png", lbl: "Acción/Combo", col: "#e5e7eb" },
+      { key: "cuadrado", ico: sk.sq_ico, pad: "btn_cuadrado.png", lbl: state.lockOn ? sk.p1_sq : "Básico", col: "#60a5fa" },
+      { key: "triangulo", ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, pad: "btn_triangulo.png", lbl: !state.lockOn ? "Fuerte" : (state.pagina === 0 ? sk.p1_tri : sk.p2_tri), col: "#fbbf24" },
+      { key: "circulo", ico: sk.circ_ico, pad: "btn_circulo.png", lbl: sk.nv10, col: "#f472b6" },
+      { key: "equis", ico: sk.x_ico, pad: "btn_x.png", lbl: "Acción/Combo", col: "#e5e7eb" },
     ];
     for (const pb of padBtns) {
-      const bx = 1102 + pb.dx, by = 499 + pb.dy;
+      const w = ps5Widgets[pb.key];
+      const bx = w.x, by = w.y, br = 30 * w.escala;
       ctx.fillStyle = "rgba(15, 19, 30, 0.9)";
-      ctx.beginPath(); ctx.arc(bx, by, 30, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = pb.col; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = (editHud && selectedWidget === pb.key) ? "#58c7f3" : pb.col;
+      ctx.lineWidth = (editHud && selectedWidget === pb.key) ? 3.5 : 2.5;
+      ctx.stroke();
       const img = ICONS[pb.ico];
       if (img && img.complete && img.naturalWidth) {
         ctx.save();
-        ctx.beginPath(); ctx.arc(bx, by, 27, 0, Math.PI * 2); ctx.clip();
-        ctx.drawImage(img, bx - 22, by - 22, 44, 44);
+        ctx.beginPath(); ctx.arc(bx, by, br - 3, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(img, bx - br * 0.73, by - br * 0.73, br * 1.46, br * 1.46);
         ctx.restore();
       }
       const pImg = ICONS[pb.pad];
       if (pImg && pImg.complete && pImg.naturalWidth) {
-        ctx.drawImage(pImg, bx + 12, by + 10, 20, 20);
+        ctx.drawImage(pImg, bx + br * 0.4, by + br * 0.33, br * 0.66, br * 0.66);
       }
       ctx.fillStyle = "#fff"; ctx.font = "bold 10px sans-serif";
-      ctx.fillText(pb.lbl, bx, by + 41);
+      ctx.fillText(pb.lbl, bx, by + br + 11);
     }
   }
 
