@@ -232,7 +232,7 @@ const state = {
   lockOn: false, lockTactil: false, targetIdx: 0,
   pagina: 0,
   running: false, dodging: 0, guarding: false, attacking: 0, attackLabel: "",
-  ordersOpen: false, ordersSel: "up", astralOpen: false,
+  ordersOpen: false, ordersSel: "", ordersWho: "todos", ordersAssigned: { tobal: "Equilibrado", ryo: "Equilibrado", lian: "Equilibrado" }, astralOpen: false,
   comboActive: false, comboStep: 0, comboSeq: ["□", "△", "○"],
   r1DownTime: -1, r1WasRunning: false,
   touchRunTime: -1, touchRunActive: false,
@@ -420,11 +420,19 @@ function triggerPress(btnName) {
   }
 
   if (state.ordersOpen && act === "accion_combo") {
-    const oNames = { up: "Atacar todos", right: "Juntarse", down: "Defender", left: "Curar grupo" };
-    state.ordersOpen = false;
+    const oNames = { up: "Atacar", right: "Juntar", down: "Defender", left: "Curar" };
+    if (!state.ordersSel) { addLog("Órdenes → Apunta el Stick Derecho a una orden primero", "#94a3b8"); return; }
+    const ord = oNames[state.ordersSel];
+    if (state.ordersWho === "todos") {
+      state.ordersAssigned = { tobal: ord, ryo: ord, lian: ord };
+      state.attackLabel = `★ Grupal: ${ord}`;
+      addLog(`Orden GRUPAL activada → ${ord} (pulsa L3 para salir)`, "#f0c96a");
+    } else {
+      state.ordersAssigned[state.ordersWho] = ord;
+      state.attackLabel = `★ ${CHAR_SKILLS[state.ordersWho].name}: ${ord}`;
+      addLog(`Orden INDIVIDUAL → ${CHAR_SKILLS[state.ordersWho].name}: ${ord} (pulsa L3 para salir)`, CHAR_SKILLS[state.ordersWho].color);
+    }
     state.attacking = 0.65;
-    state.attackLabel = `★ Orden: ${oNames[state.ordersSel]}`;
-    addLog(`Órdenes Combinadas → ${oNames[state.ordersSel]} ejecutada`, "#f0c96a");
     return;
   }
   if (state.astralOpen && act === "accion_combo") {
@@ -752,10 +760,24 @@ function readInputs(dt) {
     return;
   }
   if (state.ordersOpen) {
-    if (held["DPAD_UP"] || keys["KeyW"] || my < -0.45) state.ordersSel = "up";
-    else if (held["DPAD_RIGHT"] || keys["KeyD"] || mx > 0.45) state.ordersSel = "right";
-    else if (held["DPAD_DOWN"] || keys["KeyS"] || my > 0.45) state.ordersSel = "down";
-    else if (held["DPAD_LEFT"] || keys["KeyA"] || mx < -0.45) state.ordersSel = "left";
+    // Stick izq. = personaje (regresa a "todos" al soltar); Stick der. / flechas = orden (regresa a "" al soltar)
+    if (Math.hypot(mx, my) > 0.35) {
+      const pAng = Math.atan2(my, mx);
+      const pSlots = [{ id: "tobal", ang: -Math.PI / 2 }, { id: "lian", ang: Math.PI / 6 }, { id: "ryo", ang: (5 * Math.PI) / 6 }];
+      let best = pSlots[0], bestD = 99;
+      for (const s of pSlots) {
+        const d = Math.abs(Math.atan2(Math.sin(pAng - s.ang), Math.cos(pAng - s.ang)));
+        if (d < bestD) { bestD = d; best = s; }
+      }
+      state.ordersWho = best.id;
+    } else {
+      state.ordersWho = "todos";
+    }
+    if (held["DPAD_UP"] || ry < -0.45) state.ordersSel = "up";
+    else if (held["DPAD_RIGHT"] || rx > 0.45) state.ordersSel = "right";
+    else if (held["DPAD_DOWN"] || ry > 0.45) state.ordersSel = "down";
+    else if (held["DPAD_LEFT"] || rx < -0.45) state.ordersSel = "left";
+    else state.ordersSel = "";
     for (const k of Object.keys(dpadMap)) prevHeld[k] = !!held[k];
     return;
   }
@@ -1460,25 +1482,44 @@ state.charWheelMoved = false;
   }
 
   if (state.ordersOpen) {
-    ctx.fillStyle = "rgba(8, 11, 18, 0.72)";
+    ctx.fillStyle = "rgba(8, 11, 18, 0.78)";
     ctx.fillRect(0, 0, 1280, 720);
     ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(640, 340, 130, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("ÓRDENES COMBINADAS (L3)", 640, 336);
+    ctx.beginPath(); ctx.arc(640, 340, 170, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center";
+    const whoLbl = state.ordersWho === "todos" ? "GRUPAL (Stick Izq. al centro)" : `INDIVIDUAL: ${CHAR_SKILLS[state.ordersWho].name}`;
+    ctx.fillText(`ÓRDENES COMBINADAS (L3) · ${whoLbl}`, 640, 130);
     ctx.fillStyle = "#58c7f3"; ctx.font = "11px sans-serif";
-    ctx.fillText("Cámara lenta: 0.25x · Elige con Stick/Pad y pulsa ✕", 640, 355);
+    ctx.fillText("Cámara lenta 0.25x · Stick Izq=Personaje | Stick Der/Flechas=Orden | ✕=Activar | L3=Salir", 640, 150);
+
+    // Personajes (Stick Izquierdo)
+    const pSlots = [
+      { id: "tobal", n: "Tobal", dx: 0, dy: -46 },
+      { id: "lian", n: "Elian", dx: 46, dy: 28 },
+      { id: "ryo", n: "Ryomi", dx: -46, dy: 28 },
+    ];
+    for (const ps of pSlots) {
+      const pSel = state.ordersWho === ps.id;
+      ctx.fillStyle = pSel ? CHAR_SKILLS[ps.id].color : "rgba(25, 32, 48, 0.9)";
+      ctx.beginPath(); ctx.arc(640 + ps.dx, 340 + ps.dy, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pSel ? "#fff" : CHAR_SKILLS[ps.id].color; ctx.lineWidth = pSel ? 3 : 1.5; ctx.stroke();
+      ctx.fillStyle = pSel ? "#0f131c" : "#fff"; ctx.font = "bold 9px sans-serif";
+      ctx.fillText(`${ps.n}`, 640 + ps.dx, 340 + ps.dy - 1);
+      ctx.fillText(state.ordersAssigned[ps.id], 640 + ps.dx, 340 + ps.dy + 10);
+    }
+
+    // Órdenes (Stick Derecho)
     const ords = [
-      { id: "up", n: "Atacar (↑)", dx: 0, dy: -90 },
-      { id: "right", n: "Juntar (→)", dx: 90, dy: 0 },
-      { id: "down", n: "Defender (↓)", dx: 0, dy: 90 },
-      { id: "left", n: "Curar (←)", dx: -90, dy: 0 },
+      { id: "up", n: "Atacar (↑)", dx: 0, dy: -125 },
+      { id: "right", n: "Juntar (→)", dx: 125, dy: 0 },
+      { id: "down", n: "Defender (↓)", dx: 0, dy: 125 },
+      { id: "left", n: "Curar (←)", dx: -125, dy: 0 },
     ];
     for (const o of ords) {
       const sel = state.ordersSel === o.id;
-      ctx.fillStyle = sel ? "rgba(88, 199, 243, 0.9)" : "rgba(25, 32, 48, 0.92)";
-      ctx.beginPath(); ctx.arc(640 + o.dx, 340 + o.dy, 34, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = sel ? "#fff" : "#58c7f3"; ctx.lineWidth = sel ? 3 : 2; ctx.stroke();
+      ctx.fillStyle = sel ? "rgba(88, 199, 243, 0.92)" : "rgba(25, 32, 48, 0.92)";
+      ctx.beginPath(); ctx.arc(640 + o.dx, 340 + o.dy, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = sel ? "#fff" : "#58c7f3"; ctx.lineWidth = sel ? 3.5 : 2; ctx.stroke();
       ctx.fillStyle = sel ? "#0f131c" : "#fff"; ctx.font = "bold 10px sans-serif";
       ctx.fillText(o.n, 640 + o.dx, 340 + o.dy + 3);
     }
