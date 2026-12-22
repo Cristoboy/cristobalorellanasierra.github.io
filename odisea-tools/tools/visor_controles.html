@@ -219,6 +219,11 @@ loadIcon("esp_tobal", "../assets/ui/hud_estilos/espada_gemas/espada_fuego.png");
 loadIcon("esp_ryo", "../assets/ui/hud_estilos/escudo_posturas/escudo.png");
 loadIcon("esp_lian", "../assets/ui/hud_estilos/carcaj_flechas/carcaj_vacio.png");
 loadIcon("rueda_astral", "../assets/ui/rueda/rueda_astral_aprobada.png");
+loadIcon("ret_tobal", "../assets/ui/dialogo/retrato_tobal.png");
+loadIcon("ret_ryo", "../assets/ui/dialogo/retrato_ryo.png");
+loadIcon("ret_lian", "../assets/ui/dialogo/retrato_lian.png");
+loadIcon("mapa_pergamino", "../assets/ui/brujula/pergamino.png");
+loadIcon("mapa_marco", "../assets/ui/brujula/marco_brujula.png");
 ["btn_cuadrado.png", "btn_triangulo.png", "btn_circulo.png", "btn_x.png"].forEach(n => loadIcon(n, `../assets/ui/pad/${n}`));
 
 let buttonMap = JSON.parse(localStorage.getItem("odisea_btn_map") || "null") || { ...DEFAULT_MAP };
@@ -1584,24 +1589,51 @@ state.charWheelMoved = false;
       ctx.restore();
     }
 
-    // Tarjetas arriba izquierda y Minimapa arriba derecha
+    // Tarjetas arriba izquierda y Minimapa arriba derecha (con imágenes reales)
+    const others = chars.filter(c => c !== activeChar);
     const cards = [
-      { key: "activoCard", x: ps5Widgets.activoCard.x, y: ps5Widgets.activoCard.y, w: 220 * ps5Widgets.activoCard.escala, h: 56 * ps5Widgets.activoCard.escala, label: `${sk.name} (Activo)`, col: sk.color },
-      { key: "compa1", x: ps5Widgets.compa1.x, y: ps5Widgets.compa1.y, w: 94 * ps5Widgets.compa1.escala, h: 42 * ps5Widgets.compa1.escala, label: "Compa 1", col: "#64748b" },
-      { key: "compa2", x: ps5Widgets.compa2.x, y: ps5Widgets.compa2.y, w: 94 * ps5Widgets.compa2.escala, h: 42 * ps5Widgets.compa2.escala, label: "Compa 2", col: "#64748b" },
+      { key: "activoCard", id: activeChar, x: ps5Widgets.activoCard.x, y: ps5Widgets.activoCard.y, w: 220 * ps5Widgets.activoCard.escala, h: 56 * ps5Widgets.activoCard.escala, label: sk.name, col: sk.color, activo: true },
+      { key: "compa1", id: others[0], x: ps5Widgets.compa1.x, y: ps5Widgets.compa1.y, w: 94 * ps5Widgets.compa1.escala, h: 42 * ps5Widgets.compa1.escala, label: CHAR_SKILLS[others[0]].name, col: CHAR_SKILLS[others[0]].color, activo: false },
+      { key: "compa2", id: others[1], x: ps5Widgets.compa2.x, y: ps5Widgets.compa2.y, w: 94 * ps5Widgets.compa2.escala, h: 42 * ps5Widgets.compa2.escala, label: CHAR_SKILLS[others[1]].name, col: CHAR_SKILLS[others[1]].color, activo: false },
     ];
     for (const c of cards) {
       const isSel = editHud && selectedWidget === c.key;
-      ctx.fillStyle = "rgba(18, 23, 35, 0.78)"; ctx.strokeStyle = isSel ? "#58c7f3" : c.col; ctx.lineWidth = isSel ? 3 : 2;
+      ctx.fillStyle = "rgba(18, 23, 35, 0.85)"; ctx.strokeStyle = isSel ? "#58c7f3" : c.col; ctx.lineWidth = isSel ? 3 : 2;
       ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
       ctx.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
-      ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(c.label, c.x, c.y + 4);
+      const rImg = ICONS[`ret_${c.id}`];
+      const ih = c.h - 8;
+      if (rImg && rImg.complete && rImg.naturalWidth) {
+        ctx.drawImage(rImg, c.x - c.w / 2 + 4, c.y - ih / 2, ih, ih);
+      }
+      if (c.activo) {
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(c.x - c.w / 2 + ih + 10, c.y - 2, c.w - ih - 18, 8);
+        ctx.fillStyle = "#3b82f6";
+        ctx.fillRect(c.x - c.w / 2 + ih + 10, c.y + 10, (c.w - ih - 18) * 0.78, 5);
+      }
+      ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(c.label, c.x - c.w / 2 + ih + 10, c.y - 6);
     }
+    ctx.textAlign = "center";
     const mrP = 24 * ps5Widgets.mapa.escala;
-    ctx.fillStyle = "rgba(15, 20, 32, 0.75)"; ctx.strokeStyle = (editHud && selectedWidget === "mapa") ? "#58c7f3" : "#f0c96a"; ctx.lineWidth = (editHud && selectedWidget === "mapa") ? 3 : 2;
-    ctx.beginPath(); ctx.arc(ps5Widgets.mapa.x, ps5Widgets.mapa.y, mrP, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.fillText("Mapa", ps5Widgets.mapa.x, ps5Widgets.mapa.y + 4);
+    const mPer = ICONS["mapa_pergamino"], mMar = ICONS["mapa_marco"];
+    if (mPer && mPer.complete && mPer.naturalWidth) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(ps5Widgets.mapa.x, ps5Widgets.mapa.y, mrP - 4, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(mPer, ps5Widgets.mapa.x - mrP, ps5Widgets.mapa.y - mrP, mrP * 2, mrP * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(15, 20, 32, 0.75)";
+      ctx.beginPath(); ctx.arc(ps5Widgets.mapa.x, ps5Widgets.mapa.y, mrP, 0, Math.PI * 2); ctx.fill();
+    }
+    if (mMar && mMar.complete && mMar.naturalWidth) {
+      ctx.drawImage(mMar, ps5Widgets.mapa.x - mrP, ps5Widgets.mapa.y - mrP, mrP * 2, mrP * 2);
+    }
+    if (editHud && selectedWidget === "mapa") {
+      ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(ps5Widgets.mapa.x, ps5Widgets.mapa.y, mrP, 0, Math.PI * 2); ctx.stroke();
+    }
 
     // Cruz izquierda: arma especial + D-Pad L2
     const cxI = ps5Widgets.cruz_izq.x, cyI = ps5Widgets.cruz_izq.y, scI = ps5Widgets.cruz_izq.escala;
@@ -1683,21 +1715,34 @@ state.charWheelMoved = false;
   }
 
   if (showTouch) {
-    // Tarjetas de grupo
+    // Tarjetas de grupo con retratos reales
+    const othersT = chars.filter(c => c !== activeChar);
     const cards = [
-      { key: "activoCard", x: hudWidgets.activoCard.x, y: hudWidgets.activoCard.y, w: 220 * hudWidgets.activoCard.escala, h: 56 * hudWidgets.activoCard.escala, label: sk.name, col: sk.color },
-      { key: "compa1", x: hudWidgets.compa1.x, y: hudWidgets.compa1.y, w: 94 * hudWidgets.compa1.escala, h: 42 * hudWidgets.compa1.escala, label: "Compa 1", col: "#64748b" },
-      { key: "compa2", x: hudWidgets.compa2.x, y: hudWidgets.compa2.y, w: 94 * hudWidgets.compa2.escala, h: 42 * hudWidgets.compa2.escala, label: "Compa 2", col: "#64748b" },
+      { key: "activoCard", id: activeChar, x: hudWidgets.activoCard.x, y: hudWidgets.activoCard.y, w: 220 * hudWidgets.activoCard.escala, h: 56 * hudWidgets.activoCard.escala, label: sk.name, col: sk.color, activo: true },
+      { key: "compa1", id: othersT[0], x: hudWidgets.compa1.x, y: hudWidgets.compa1.y, w: 94 * hudWidgets.compa1.escala, h: 42 * hudWidgets.compa1.escala, label: CHAR_SKILLS[othersT[0]].name, col: CHAR_SKILLS[othersT[0]].color, activo: false },
+      { key: "compa2", id: othersT[1], x: hudWidgets.compa2.x, y: hudWidgets.compa2.y, w: 94 * hudWidgets.compa2.escala, h: 42 * hudWidgets.compa2.escala, label: CHAR_SKILLS[othersT[1]].name, col: CHAR_SKILLS[othersT[1]].color, activo: false },
     ];
     for (const c of cards) {
-      ctx.fillStyle = "rgba(18, 23, 35, 0.72)";
+      ctx.fillStyle = "rgba(18, 23, 35, 0.85)";
       ctx.strokeStyle = (editHud && selectedWidget === c.key) ? "#58c7f3" : c.col;
       ctx.lineWidth = (editHud && selectedWidget === c.key) ? 3 : 1.5;
       ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
       ctx.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
-      ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(c.label, c.x, c.y + 4);
+      const rImg = ICONS[`ret_${c.id}`];
+      const ih = c.h - 8;
+      if (rImg && rImg.complete && rImg.naturalWidth) {
+        ctx.drawImage(rImg, c.x - c.w / 2 + 4, c.y - ih / 2, ih, ih);
+      }
+      if (c.activo) {
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(c.x - c.w / 2 + ih + 10, c.y - 2, c.w - ih - 18, 8);
+        ctx.fillStyle = "#3b82f6";
+        ctx.fillRect(c.x - c.w / 2 + ih + 10, c.y + 10, (c.w - ih - 18) * 0.78, 5);
+      }
+      ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(c.label, c.x - c.w / 2 + ih + 10, c.y - 6);
     }
+    ctx.textAlign = "center";
 
     // Arma especial + 4 slots interactivos (L2+DPad o toque directo)
     const espImg = ICONS[`esp_${activeChar}`];
@@ -1722,14 +1767,25 @@ state.charWheelMoved = false;
       ctx.fillText(s.name, s.x, s.y + 3);
     }
 
-    // Minimapa
-    const mr = 36 * hudWidgets.mapa.escala;
-    ctx.fillStyle = "rgba(15, 20, 32, 0.68)";
-    ctx.strokeStyle = (editHud && selectedWidget === "mapa") ? "#58c7f3" : "#f0c96a";
-    ctx.lineWidth = (editHud && selectedWidget === "mapa") ? 3 : 2;
-    ctx.beginPath(); ctx.arc(hudWidgets.mapa.x, hudWidgets.mapa.y, mr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("Mapa", hudWidgets.mapa.x, hudWidgets.mapa.y + 4);
+    // Minimapa con imagen real
+    const mr = 24 * hudWidgets.mapa.escala;
+    const mPerT = ICONS["mapa_pergamino"], mMarT = ICONS["mapa_marco"];
+    if (mPerT && mPerT.complete && mPerT.naturalWidth) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(hudWidgets.mapa.x, hudWidgets.mapa.y, mr - 4, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(mPerT, hudWidgets.mapa.x - mr, hudWidgets.mapa.y - mr, mr * 2, mr * 2);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "rgba(15, 20, 32, 0.68)";
+      ctx.beginPath(); ctx.arc(hudWidgets.mapa.x, hudWidgets.mapa.y, mr, 0, Math.PI * 2); ctx.fill();
+    }
+    if (mMarT && mMarT.complete && mMarT.naturalWidth) {
+      ctx.drawImage(mMarT, hudWidgets.mapa.x - mr, hudWidgets.mapa.y - mr, mr * 2, mr * 2);
+    }
+    if (editHud && selectedWidget === "mapa") {
+      ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(hudWidgets.mapa.x, hudWidgets.mapa.y, mr, 0, Math.PI * 2); ctx.stroke();
+    }
 
     // Cinturon de objetos
     const cint = ICONS["cinturon"];
