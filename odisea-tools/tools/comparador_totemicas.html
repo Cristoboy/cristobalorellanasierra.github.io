@@ -66,6 +66,10 @@
     <button class="hero-btn" data-hero="ryo">Ryomi (Dragón)</button>
     <button class="hero-btn" data-hero="lian">Elian (Lobo)</button>
     <span style="width:14px"></span>
+    <button class="mode-btn active" data-anim="totemica">Totémica</button>
+    <button class="mode-btn" data-anim="gema">Activar Gema / Fuego</button>
+    <button class="mode-btn" data-anim="postura">Cambio / Postura</button>
+    <span style="width:14px"></span>
     <button class="mode-btn active" data-mode="sync">Modo Juego (Sincronizado 5.04s)</button>
     <button class="mode-btn" data-mode="custom">Modo Libre (FPS + Retraso)</button>
     <button class="mode-btn" data-mode="novideo">Sin Video (CAST_S = 1.3s @ 0.45×)</button>
@@ -139,25 +143,42 @@ const outJson = document.getElementById("outJson");
 
 const DATA = {};
 let hero = "tobal";
+let animKind = "totemica"; // "totemica" | "gema" | "postura"
 let mode = "sync"; // "sync" | "custom" | "novideo"
 let playing = false;
 let speed = 1.0;
 let tNow = 0; // seconds
 let lastTs = 0;
 
-async function loadHero(id) {
-  if (!DATA[id]) {
+function sheetKey(id, kind) {
+  if (kind === "totemica") return id;
+  if (id === "lian" && kind === "postura") return "lian_gema";
+  return `${id}_${kind}`;
+}
+
+async function loadHero(id, kind = animKind) {
+  const key = sheetKey(id, kind);
+  if (!DATA[key]) {
     const bust = Date.now();
-    const res = await fetch(`media_totem/${id}_hoja.json?v=${bust}`);
+    const res = await fetch(`media_totem/${key}_hoja.json?v=${bust}`);
     const meta = await res.json();
+    let fps = 24;
+    if (kind !== "totemica") {
+      try {
+        const ar = await fetch(`media_totem/${key}_anim.json?v=${bust}`);
+        if (ar.ok) { const aj = await ar.json(); if (aj.fps) fps = Number(aj.fps); }
+      } catch {}
+    }
     const img = new Image();
-    img.src = `media_totem/${id}_hoja.png?v=${bust}`;
+    img.src = `media_totem/${key}_hoja.png?v=${bust}`;
     await new Promise(r => { img.onload = r; });
-    DATA[id] = { meta, img };
+    DATA[key] = { meta, img, fps };
   }
 }
 
 function getDuration() {
+  const d = DATA[sheetKey(hero, animKind)];
+  if (animKind !== "totemica" && d) return d.meta.rects.length / (d.fps || 24);
   if (mode === "novideo") return Number(slCast.value) / 100 / 0.45;
   return vid.duration && isFinite(vid.duration) ? vid.duration : 5.041667;
 }
@@ -181,7 +202,7 @@ function syncOut() {
 }
 
 function drawFrameAt(t) {
-  const d = DATA[hero];
+  const d = DATA[sheetKey(hero, animKind)];
   if (!d) return;
   const { meta, img } = d;
   const dur = getDuration();
@@ -189,20 +210,16 @@ function drawFrameAt(t) {
   let idx = 0;
   let effFps = n / dur;
 
-  if (mode === "sync") {
+  if (animKind !== "totemica" || mode === "sync" || mode === "novideo") {
     const av = Math.max(0, Math.min(1, t / dur));
     idx = Math.min(n - 1, Math.floor(av * n));
     effFps = n / dur;
-  } else if (mode === "custom") {
+  } else {
     const fps = Number(slFps.value);
     const delay = Number(slDelay.value) / 1000;
     const localT = Math.max(0, t - delay);
     idx = Math.min(n - 1, Math.floor(localT * fps));
     effFps = fps;
-  } else {
-    const av = Math.max(0, Math.min(1, t / dur));
-    idx = Math.min(n - 1, Math.floor(av * n));
-    effFps = n / dur;
   }
 
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -248,7 +265,7 @@ async function selectHero(id) {
   playing = false;
   vid.pause();
   vid.src = `media_totem/totemica_${id}.mp4`;
-  await loadHero(id);
+  await loadHero(id, animKind);
   tNow = 0;
   syncOut();
   drawFrameAt(0);
@@ -262,16 +279,31 @@ document.querySelectorAll(".hero-btn").forEach(b => {
   });
 });
 
-document.querySelectorAll(".mode-btn").forEach(b => {
+document.querySelectorAll(".mode-btn[data-anim]").forEach(b => {
+  b.addEventListener("click", async () => {
+    document.querySelectorAll(".mode-btn[data-anim]").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    animKind = b.dataset.anim;
+    playing = false;
+    vid.pause();
+    vid.style.opacity = animKind === "totemica" && mode !== "novideo" ? "1" : "0.25";
+    await loadHero(hero, animKind);
+    tNow = 0;
+    syncOut();
+    drawFrameAt(0);
+  });
+});
+
+document.querySelectorAll(".mode-btn[data-mode]").forEach(b => {
   b.addEventListener("click", () => {
-    document.querySelectorAll(".mode-btn").forEach(x => x.classList.remove("active"));
+    document.querySelectorAll(".mode-btn[data-mode]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
     mode = b.dataset.mode;
     tNow = 0;
     playing = false;
     vid.pause();
     vid.currentTime = 0;
-    vid.style.opacity = mode === "novideo" ? "0.25" : "1";
+    vid.style.opacity = animKind === "totemica" && mode !== "novideo" ? "1" : "0.25";
     syncOut();
   });
 });

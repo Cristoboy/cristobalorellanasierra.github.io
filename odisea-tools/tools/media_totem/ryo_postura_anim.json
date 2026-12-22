@@ -1,0 +1,7 @@
+{
+  "fps": 10.72,
+  "bucle": true,
+  "alto_ref": 242,
+  "fuente": "AutoSprite «Ryomi v4 (escudo, botas lisas)» con la base de ESCUDO REDONDO (20-nov, Cris), pack redondo_guardia. 25 cuadros de 256. alto_ref = el mayor de las 8 direcciones.",
+  "_alto_ref": "Cris (20-nov): la defensa crecía al pasar del quieto. Mismo render de AutoSprite que el quieto: usa su alto_ref (246; antes 241), así no cambia de escala al agacharse."
+}

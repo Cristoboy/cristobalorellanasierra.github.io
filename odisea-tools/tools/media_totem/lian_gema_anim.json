@@ -1,0 +1,6 @@
+{
+	"fps": 32,
+	"bucle": false,
+	"alto_ref": 184,
+	"fuente": "AutoSprite «Elian v5»: «Gema fuego preparar flecha» (cmxr3lc4w00bzsvhdk65wzqb3, cuadros 1-16) + «Gema fuego cargar arco v2» (cmxru45pk000almwqu98hetoc, 25 cuadros, de 768 a 256). Cris (17-dic): unirlas, sin la pausa del medio, más rápido (32 fps, 1,3 s; Cris 17-dic), y con la llama de flecha_fuego_llama/derecha encendiéndose en la punta (cuadros 20-32). 41 cuadros, solo de frente. alto_ref = pelo a pies del cuadro 1."
+}
