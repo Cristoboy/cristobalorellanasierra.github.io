@@ -566,6 +566,22 @@ function readInputs(dt) {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = Array.from(gps).find(g => g && g.connected);
   const gpPill = document.getElementById("gp-status");
+  if (gp && !prevHeld["_gpConn"]) {
+    prevHeld["_gpConn"] = true;
+    hudMode = "gamepad";
+    showTouch = false;
+    if (editHud) toggleEditHud();
+    const mt = document.getElementById("btn-mode-touch");
+    if (mt) { mt.classList.add("active"); mt.textContent = "HUD: Control (PS5)"; }
+    addLog("Mando detectado → Cambiado automáticamente a HUD: Control (PS5)", "#4ade80");
+  } else if (!gp && prevHeld["_gpConn"]) {
+    prevHeld["_gpConn"] = false;
+    hudMode = "touch";
+    showTouch = true;
+    const mt = document.getElementById("btn-mode-touch");
+    if (mt) { mt.classList.add("active"); mt.textContent = "HUD: Táctil"; }
+    addLog("Mando desconectado → Cambiado a HUD: Táctil", "#f0c96a");
+  }
   if (gp) {
     gpPill.textContent = `Mando: ${gp.id.slice(0, 26)}`;
     gpPill.classList.add("green");
