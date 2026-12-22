@@ -36,6 +36,12 @@
     position: relative; background: #0a0d14; border: 1px solid var(--border); border-radius: 12px;
     overflow: hidden; aspect-ratio: 16 / 9; width: 100%; max-height: 76vh;
   }
+  .touch-edit-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    margin-top: 8px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .touch-edit-bar .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .scale-btn { min-width: 42px; min-height: 36px; font-size: 16px; font-weight: 700; }
   canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   .hud-pills {
     position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none;
@@ -94,15 +100,29 @@
 </header>
 
 <main>
-  <div class="stage-wrap">
-    <div class="hud-pills">
-      <div id="pill-char" class="pill on">Tobal</div>
-      <div id="pill-lock" class="pill">Lock-On: OFF</div>
-      <div id="pill-pag" class="pill">Pág: 1/2</div>
-      <div id="pill-move" class="pill">Estado: Libre</div>
-      <div id="pill-wheel" class="pill">Ruedas: Cerradas</div>
+  <div>
+    <div class="stage-wrap">
+      <div class="hud-pills">
+        <div id="pill-char" class="pill on">Tobal</div>
+        <div id="pill-lock" class="pill">Lock-On: OFF</div>
+        <div id="pill-pag" class="pill">Pág: 1/2</div>
+        <div id="pill-move" class="pill">Estado: Libre</div>
+        <div id="pill-wheel" class="pill">Ruedas: Cerradas</div>
+      </div>
+      <canvas id="arena" width="1280" height="720"></canvas>
     </div>
-    <canvas id="arena" width="1280" height="720"></canvas>
+    <div class="touch-edit-bar">
+      <div class="grp">
+        <button id="btn-edit-hud-2">Reacomodar HUD: OFF</button>
+        <button id="btn-ungroup-wheel-2">Desagrupar rueda: OFF</button>
+      </div>
+      <div class="grp">
+        <span class="hint">Seleccionado: <strong id="hud-sel-name" style="color:var(--gold);">ninguno</strong></span>
+        <button id="btn-scale-down" class="scale-btn" title="Achicar">−</button>
+        <span id="hud-scale-val" style="min-width:46px;text-align:center;font-weight:700;">1.00x</span>
+        <button id="btn-scale-up" class="scale-btn" title="Agrandar">+</button>
+      </div>
+    </div>
   </div>
 
   <div class="sidebar">
@@ -280,7 +300,48 @@ document.getElementById("btn-mode-touch").onclick = (e) => {
   e.target.classList.toggle("active", showTouch);
   e.target.textContent = showTouch ? "Mostrar HUD Táctil" : "Solo Arena (Sin Táctil)";
 };
-document.getElementById("btn-edit-hud").onclick = (e) => {
+function syncHudButtonsUI() {
+  const b1 = document.getElementById("btn-edit-hud");
+  const b2 = document.getElementById("btn-edit-hud-2");
+  [b1, b2].forEach(b => {
+    if (!b) return;
+    b.classList.toggle("active", editHud);
+    b.textContent = editHud ? "Reacomodar HUD: ON" : "Reacomodar HUD: OFF";
+  });
+  const u1 = document.getElementById("btn-ungroup-wheel");
+  const u2 = document.getElementById("btn-ungroup-wheel-2");
+  [u1, u2].forEach(b => {
+    if (!b) return;
+    b.classList.toggle("active", ungroupWheel);
+    b.textContent = ungroupWheel ? "Desagrupar rueda: ON" : "Desagrupar rueda: OFF";
+  });
+  const nm = document.getElementById("hud-sel-name");
+  const sv = document.getElementById("hud-scale-val");
+  if (nm && sv) {
+    if (selectedWidget && hudWidgets[selectedWidget]) {
+      nm.textContent = selectedWidget;
+      sv.textContent = `${hudWidgets[selectedWidget].escala.toFixed(2)}x`;
+    } else {
+      nm.textContent = "ninguno";
+      sv.textContent = "—";
+    }
+  }
+}
+function changeSelectedScale(delta) {
+  if (!selectedWidget || !hudWidgets[selectedWidget]) {
+    addLog("Primero toca un botón en modo Reacomodar HUD.", "#f0c96a");
+    return;
+  }
+  const w = hudWidgets[selectedWidget];
+  w.escala = Math.round(Math.max(0.5, Math.min(2.5, w.escala + delta)) * 100) / 100;
+  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
+  syncHudButtonsUI();
+}
+document.getElementById("btn-scale-down").onclick = () => changeSelectedScale(-0.05);
+document.getElementById("btn-scale-up").onclick = () => changeSelectedScale(0.05);
+
+function toggleEditHud() {
   editHud = !editHud;
   if (editHud && !showTouch) {
     showTouch = true;
@@ -288,35 +349,35 @@ document.getElementById("btn-edit-hud").onclick = (e) => {
     mt.classList.add("active");
     mt.textContent = "Mostrar HUD Táctil";
   }
-  e.target.classList.toggle("active", editHud);
-  e.target.textContent = editHud ? "Reacomodar HUD: ON" : "Reacomodar HUD: OFF";
   document.getElementById("hud-edit-info").style.display = editHud ? "block" : "none";
   if (!editHud) selectedWidget = null;
-  addLog(editHud ? "Modo Reacomodar HUD activado (arrastra los widgets)." : "Modo Reacomodar HUD desactivado.", "#58c7f3");
-};
-document.getElementById("btn-ungroup-wheel").onclick = (e) => {
+  syncHudButtonsUI();
+  addLog(editHud ? "Modo Reacomodar HUD activado (arrastra o usa − / +)." : "Modo Reacomodar HUD desactivado.", "#58c7f3");
+}
+function toggleUngroupWheel() {
   ungroupWheel = !ungroupWheel;
   localStorage.setItem("odisea_ungroup_wheel", ungroupWheel ? "1" : "0");
   if (ungroupWheel) {
     ensureUngroupedButtons();
-    if (!editHud) document.getElementById("btn-edit-hud").click();
+    if (!editHud) toggleEditHud();
   }
-  e.target.classList.toggle("active", ungroupWheel);
-  e.target.textContent = ungroupWheel ? "Desagrupar rueda: ON" : "Desagrupar rueda: OFF";
   selectedWidget = null;
+  syncHudButtonsUI();
   localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
   document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
   addLog(ungroupWheel ? "Rueda de combate desagrupada: mueve □, △, ○, ✕ y Lock por separado." : "Rueda de combate agrupada.", "#58c7f3");
-};
+}
+document.getElementById("btn-edit-hud").onclick = toggleEditHud;
+document.getElementById("btn-edit-hud-2").onclick = toggleEditHud;
+document.getElementById("btn-ungroup-wheel").onclick = toggleUngroupWheel;
+document.getElementById("btn-ungroup-wheel-2").onclick = toggleUngroupWheel;
 document.getElementById("btn-reset-hud").onclick = () => {
   hudWidgets = JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
   ungroupWheel = false;
   localStorage.setItem("odisea_ungroup_wheel", "0");
-  const ugBtn = document.getElementById("btn-ungroup-wheel");
-  ugBtn.classList.remove("active");
-  ugBtn.textContent = "Desagrupar rueda: OFF";
   localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
   selectedWidget = null;
+  syncHudButtonsUI();
   document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
   addLog("Acomodo HUD restaurado.", "#f0c96a");
 };
@@ -583,12 +644,25 @@ function toCanvasCoords(e) {
   return { x: (e.clientX - r.left) * (1280 / r.width), y: (e.clientY - r.top) * (720 / r.height) };
 }
 
+const activePointers = new Map();
+let pinchStartDist = 0;
+let pinchStartScale = 1;
+
 canvas.addEventListener("pointerdown", (e) => {
   if (!showTouch) return;
   const p = toCanvasCoords(e);
+  activePointers.set(e.pointerId, p);
   if (editHud) {
+    if (activePointers.size === 2 && selectedWidget && hudWidgets[selectedWidget]) {
+      const pts = [...activePointers.values()];
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartScale = hudWidgets[selectedWidget].escala;
+      dragWidget = null;
+      return;
+    }
     const key = hitTestWidget(p);
     selectedWidget = key;
+    syncHudButtonsUI();
     if (key) {
       dragWidget = { key, dx: hudWidgets[key].x - p.x, dy: hudWidgets[key].y - p.y };
       addLog(`Editando: ${key} (${hudWidgets[key].x}, ${hudWidgets[key].y}, escala ${hudWidgets[key].escala})`, "#58c7f3");
@@ -637,6 +711,16 @@ function updateJoy(p) {
 
 canvas.addEventListener("pointermove", (e) => {
   const p = toCanvasCoords(e);
+  if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, p);
+  if (editHud && activePointers.size === 2 && selectedWidget && hudWidgets[selectedWidget] && pinchStartDist > 10) {
+    const pts = [...activePointers.values()];
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    const next = Math.round(Math.max(0.5, Math.min(2.5, pinchStartScale * (dist / pinchStartDist))) * 100) / 100;
+    hudWidgets[selectedWidget].escala = next;
+    localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+    syncHudButtonsUI();
+    return;
+  }
   if (editHud && dragWidget) {
     const w = hudWidgets[dragWidget.key];
     w.x = Math.round(Math.max(20, Math.min(1260, p.x + dragWidget.dx)));
@@ -650,16 +734,15 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("wheel", (e) => {
   if (!editHud || !selectedWidget) return;
   e.preventDefault();
-  const w = hudWidgets[selectedWidget];
-  w.escala = Math.round(Math.max(0.5, Math.min(2.5, w.escala + (e.deltaY < 0 ? 0.05 : -0.05))) * 100) / 100;
-  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
-  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+  changeSelectedScale(e.deltaY < 0 ? 0.05 : -0.05);
 }, { passive: false });
 
-window.addEventListener("pointerup", () => {
+window.addEventListener("pointerup", (e) => {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinchStartDist = 0;
   if (dragWidget) {
     dragWidget = null;
-    document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
+    document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
   }
   state.joyActive = false;
   state.joyVec = { x: 0, y: 0 };
