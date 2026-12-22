@@ -745,32 +745,8 @@ function getTouchButtons() {
 }
 
 function hitTestWidget(p) {
-  for (const s of getEspSlots()) {
-    if (Math.hypot(p.x - s.x, p.y - s.y) <= s.r * 1.2) {
-      toggleEspSlot(s.dir, "Táctil");
-      return;
-    }
-  }
   for (const b of getTouchButtons()) {
     if (b.wKey && Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.15) return b.wKey;
-  }
-  if (state.astralOpen) {
-    const distC = Math.hypot(p.x - 640, p.y - 340);
-    if (distC <= 46) {
-      activateAstralDot({ name: "Habilidad Dual", col: "#f0c96a" }, "Centro Dual");
-      return;
-    }
-    for (const d of getAstralSlots()) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.2) {
-        activateAstralDot(d, "Rueda Astral");
-        return;
-      }
-    }
-    if (distC > 210) {
-      state.astralOpen = false;
-      addLog("Rueda Astral → CERRADA (toque fuera)", "#c084fc");
-      return;
-    }
   }
   const joy = getJoyCenter();
   if (Math.hypot(p.x - joy.x, p.y - joy.y) <= joy.r) return "mover";
@@ -792,11 +768,22 @@ const activePointers = new Map();
 let pinchStartDist = 0;
 let pinchStartScale = 1;
 
+function getGajoPorPunto(p) {
+  const ang = Math.atan2(p.y - 340, p.x - 640);
+  const slots = getAstralSlots();
+  let best = slots[0], bestD = 99;
+  for (const s of slots) {
+    const diff = Math.abs(Math.atan2(Math.sin(ang - s.ang), Math.cos(ang - s.ang)));
+    if (diff < bestD) { bestD = diff; best = s; }
+  }
+  return best;
+}
+
 canvas.addEventListener("pointerdown", (e) => {
-  if (!showTouch) return;
   const p = toCanvasCoords(e);
   activePointers.set(e.pointerId, p);
   if (editHud) {
+    if (!showTouch) return;
     if (activePointers.size === 2 && selectedWidget && hudWidgets[selectedWidget]) {
       const pts = [...activePointers.values()];
       pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -815,34 +802,26 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (state.astralOpen) {
     const distC = Math.hypot(p.x - 640, p.y - 340);
-    if (distC <= 50) {
+    if (distC <= 52) {
       pulsarCentroAstral("Táctil Centro");
       return;
     }
-    for (const d of getAstralSlots()) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.55) {
-        if (!astralWheel.armado) {
-          const prevUlt = astralWheel.ultimoEncendido;
-          const estabaOn = astralWheel.tiempoDote[d.id] > 0;
-          astralWheel.seleccion = d.id;
-          encenderDote(d.id, "Táctil");
-          if (estabaOn && prevUlt && prevUlt !== d.id && astralWheel.tiempoDote[prevUlt] > 0) {
-            juntarDotes(prevUlt, d.id);
-          }
-          astralWheel.dragFrom = d.id;
-          astralWheel.dragPos = p;
-        }
-        return;
+    if (distC <= 185) {
+      const d = getGajoPorPunto(p);
+      if (!astralWheel.armado) {
+        astralWheel.seleccion = d.id;
+        encenderDote(d.id, "Táctil");
+        astralWheel.dragFrom = d.id;
+        astralWheel.dragPos = p;
       }
-    }
-    if (distC > 215) {
-      state.astralOpen = false;
-      astralWheel.dragFrom = null;
-      addLog("Rueda Astral → CERRADA (los relojes siguen corriendo)", "#c084fc");
       return;
     }
+    state.astralOpen = false;
+    astralWheel.dragFrom = null;
+    addLog("Rueda Astral → CERRADA (toque fuera)", "#c084fc");
     return;
   }
+  if (!showTouch) return;
   const joy = getJoyCenter();
   if (Math.hypot(p.x - joy.x, p.y - joy.y) <= joy.r * 1.15) {
     state.joyActive = true;
@@ -930,11 +909,12 @@ window.addEventListener("pointerup", (e) => {
   if (activePointers.size < 2) pinchStartDist = 0;
   if (astralWheel.dragFrom) {
     const p = toCanvasCoords(e);
-    for (const d of getAstralSlots()) {
-      if (d.id !== astralWheel.dragFrom && Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.65) {
-        if (astralWheel.tiempoDote[d.id] <= 0) encenderDote(d.id, "Conectar");
-        juntarDotes(astralWheel.dragFrom, d.id);
-        break;
+    const distC = Math.hypot(p.x - 640, p.y - 340);
+    if (distC > 52 && distC <= 210) {
+      const dest = getGajoPorPunto(p);
+      if (dest && dest.id !== astralWheel.dragFrom) {
+        if (astralWheel.tiempoDote[dest.id] <= 0) encenderDote(dest.id, "Conectar");
+        juntarDotes(astralWheel.dragFrom, dest.id);
       }
     }
     astralWheel.dragFrom = null;
