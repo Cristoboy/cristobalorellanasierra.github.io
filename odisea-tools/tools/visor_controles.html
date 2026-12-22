@@ -712,29 +712,6 @@ function readInputs(dt) {
 
   state.guarding = isActionHeld("guardia", held) || state.touchGuard;
   const dpadMap = { DPAD_UP: "up", DPAD_DOWN: "down", DPAD_LEFT: "left", DPAD_RIGHT: "right" };
-  if (state.ordersOpen) {
-    const ords = [
-      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
-      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
-      { id: "down", name: "Defender", dx: 0, dy: 90 },
-      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
-    ];
-    for (const o of ords) {
-      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
-        state.ordersSel = o.id;
-        state.ordersOpen = false;
-        state.attacking = 0.65;
-        state.attackLabel = `★ Orden: ${o.name}`;
-        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
-        return;
-      }
-    }
-    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
-      state.ordersOpen = false;
-      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
-    }
-    return;
-  }
   if (state.astralOpen) {
     // En Rueda Astral: stick/D-Pad elige gajo; R1 + dirección conecta dotes para Dual
     let ang = null;
