@@ -87,6 +87,7 @@
     </label>
     <button id="btn-mode-touch" class="active">Mostrar HUD Táctil</button>
     <button id="btn-edit-hud">Reacomodar HUD: OFF</button>
+    <button id="btn-ungroup-wheel">Desagrupar rueda: OFF</button>
     <button id="btn-reset-hud">Restaurar HUD</button>
     <button id="btn-reset">Restaurar botones</button>
   </div>
@@ -293,8 +294,27 @@ document.getElementById("btn-edit-hud").onclick = (e) => {
   if (!editHud) selectedWidget = null;
   addLog(editHud ? "Modo Reacomodar HUD activado (arrastra los widgets)." : "Modo Reacomodar HUD desactivado.", "#58c7f3");
 };
+document.getElementById("btn-ungroup-wheel").onclick = (e) => {
+  ungroupWheel = !ungroupWheel;
+  localStorage.setItem("odisea_ungroup_wheel", ungroupWheel ? "1" : "0");
+  if (ungroupWheel) {
+    ensureUngroupedButtons();
+    if (!editHud) document.getElementById("btn-edit-hud").click();
+  }
+  e.target.classList.toggle("active", ungroupWheel);
+  e.target.textContent = ungroupWheel ? "Desagrupar rueda: ON" : "Desagrupar rueda: OFF";
+  selectedWidget = null;
+  localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
+  document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
+  addLog(ungroupWheel ? "Rueda de combate desagrupada: mueve □, △, ○, ✕ y Lock por separado." : "Rueda de combate agrupada.", "#58c7f3");
+};
 document.getElementById("btn-reset-hud").onclick = () => {
   hudWidgets = JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
+  ungroupWheel = false;
+  localStorage.setItem("odisea_ungroup_wheel", "0");
+  const ugBtn = document.getElementById("btn-ungroup-wheel");
+  ugBtn.classList.remove("active");
+  ugBtn.textContent = "Desagrupar rueda: OFF";
   localStorage.setItem("odisea_hud_widgets", JSON.stringify(hudWidgets));
   selectedWidget = null;
   document.getElementById("json-out").value = JSON.stringify({ activo: activeChar, widgets: hudWidgets }, null, 2);
@@ -494,9 +514,25 @@ const DEFAULT_HUD_WIDGETS = {
   mapa: { x: 1164, y: 88, escala: 1.55 },
 };
 let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
+let ungroupWheel = localStorage.getItem("odisea_ungroup_wheel") === "1";
 let editHud = false;
 let selectedWidget = null;
 let dragWidget = null;
+
+function ensureUngroupedButtons() {
+  const atk = hudWidgets.ataque;
+  const kAtk = atk.escala / 1.39;
+  if (!hudWidgets.cuadrado) hudWidgets.cuadrado = { x: Math.round(atk.x - 103 * kAtk), y: Math.round(atk.y - 59 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.triangulo) hudWidgets.triangulo = { x: Math.round(atk.x), y: Math.round(atk.y - 124 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.circulo) hudWidgets.circulo = { x: Math.round(atk.x + 103 * kAtk), y: Math.round(atk.y + 69 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.equis) hudWidgets.equis = { x: Math.round(atk.x - 92 * kAtk), y: Math.round(atk.y + 69 * kAtk), escala: Math.round(kAtk * 100) / 100 };
+  if (!hudWidgets.lock) hudWidgets.lock = { x: Math.round(atk.x), y: Math.round(atk.y), escala: Math.round(kAtk * 100) / 100 };
+}
+if (ungroupWheel) {
+  ensureUngroupedButtons();
+  const ugBtn = document.getElementById("btn-ungroup-wheel");
+  if (ugBtn) { ugBtn.classList.add("active"); ugBtn.textContent = "Desagrupar rueda: ON"; }
+}
 
 function getJoyCenter() {
   return { x: hudWidgets.mover.x, y: hudWidgets.mover.y, r: Math.round(91 * hudWidgets.mover.escala) };
@@ -506,12 +542,18 @@ function getTouchButtons() {
   const sk = CHAR_SKILLS[activeChar];
   const atk = hudWidgets.ataque;
   const kAtk = atk.escala / 1.39;
+  if (ungroupWheel) ensureUngroupedButtons();
+  const sq = ungroupWheel ? hudWidgets.cuadrado : { x: atk.x - 103 * kAtk, y: atk.y - 59 * kAtk, escala: kAtk };
+  const tri = ungroupWheel ? hudWidgets.triangulo : { x: atk.x, y: atk.y - 124 * kAtk, escala: kAtk };
+  const circ = ungroupWheel ? hudWidgets.circulo : { x: atk.x + 103 * kAtk, y: atk.y + 69 * kAtk, escala: kAtk };
+  const eq = ungroupWheel ? hudWidgets.equis : { x: atk.x - 92 * kAtk, y: atk.y + 69 * kAtk, escala: kAtk };
+  const lk = ungroupWheel ? hudWidgets.lock : { x: atk.x, y: atk.y, escala: kAtk };
   return [
-    { id: "□", x: atk.x - 103 * kAtk, y: atk.y - 59 * kAtk, r: 34 * kAtk, ico: sk.sq_ico, col: "#60a5fa", sub: "□", wKey: "ataque" },
-    { id: "△", x: atk.x, y: atk.y - 124 * kAtk, r: 34 * kAtk, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, col: "#fbbf24", sub: "△", wKey: "ataque" },
-    { id: "○", x: atk.x + 103 * kAtk, y: atk.y + 69 * kAtk, r: 34 * kAtk, ico: sk.circ_ico, col: "#f472b6", sub: "○", wKey: "ataque" },
-    { id: "✕", x: atk.x - 92 * kAtk, y: atk.y + 69 * kAtk, r: 34 * kAtk, ico: sk.x_ico, col: "#e5e7eb", sub: "✕", wKey: "ataque" },
-    { id: "TOUCH_LOCK", x: atk.x, y: atk.y, r: 34 * kAtk, vec: "objetivo", col: state.lockTactil ? "#f0c96a" : "#58c7f3", sub: "Lock", wKey: "ataque" },
+    { id: "□", x: sq.x, y: sq.y, r: 34 * sq.escala, ico: sk.sq_ico, col: "#60a5fa", sub: "□", wKey: ungroupWheel ? "cuadrado" : "ataque" },
+    { id: "△", x: tri.x, y: tri.y, r: 34 * tri.escala, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, col: "#fbbf24", sub: "△", wKey: ungroupWheel ? "triangulo" : "ataque" },
+    { id: "○", x: circ.x, y: circ.y, r: 34 * circ.escala, ico: sk.circ_ico, col: "#f472b6", sub: "○", wKey: ungroupWheel ? "circulo" : "ataque" },
+    { id: "✕", x: eq.x, y: eq.y, r: 34 * eq.escala, ico: sk.x_ico, col: "#e5e7eb", sub: "✕", wKey: ungroupWheel ? "equis" : "ataque" },
+    { id: "TOUCH_LOCK", x: lk.x, y: lk.y, r: 34 * lk.escala, vec: "objetivo", col: state.lockTactil ? "#f0c96a" : "#58c7f3", sub: "Lock", wKey: ungroupWheel ? "lock" : "ataque" },
     { id: "TOUCH_SWITCH", x: hudWidgets.mira.x, y: hudWidgets.mira.y, r: 39 * hudWidgets.mira.escala, vec: "cambiar", col: "#f0c96a", sub: "Blanco", wKey: "mira" },
     { id: "TOUCH_GUARD", x: hudWidgets.guardia.x, y: hudWidgets.guardia.y, r: 46 * hudWidgets.guardia.escala, ico: "hab_bloqueo.png", col: "#60a5fa", sub: "Guardia", wKey: "guardia" },
     { id: "TOUCH_DODGE", x: hudWidgets.correr.x, y: hudWidgets.correr.y, r: 44 * hudWidgets.correr.escala, ico: "correr.png", col: "#4ade80", sub: "Esquiva", wKey: "correr" },
