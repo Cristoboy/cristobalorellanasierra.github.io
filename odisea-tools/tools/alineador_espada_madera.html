@@ -1,0 +1,264 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Alineador Espada de Madera — Odisea Dragón</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f131c; --panel: #171d2b; --border: #2c3750; --gold: #f0c96a; --cyan: #58c7f3; --text: #e5ecf6; --muted: #93a3bf; }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+  header { padding: 10px 16px; background: #121722; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 16px; color: var(--gold); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, button { background: #1f2739; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer; }
+  button.active { background: #2d3852; border-color: var(--gold); color: var(--gold); }
+  main { display: grid; grid-template-columns: 1fr 330px; gap: 12px; padding: 12px; flex: 1; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .stage-wrap { position: relative; background: #0a0d14; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; max-height: 68vh; display: block; touch-action: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--panel); border-top: 1px solid var(--border); }
+  .grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .card h2 { margin: 0; font-size: 14px; color: var(--gold); display: flex; justify-content: space-between; align-items: center; }
+  .frames-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+  .f-btn { min-width: 36px; padding: 6px 8px; font-weight: 700; }
+  .f-btn.cur { border-color: var(--cyan); color: var(--cyan); background: #1e2d44; }
+  .f-btn.mod { border-color: var(--gold); }
+  textarea { width: 100%; height: 150px; background: #0d111a; color: #b9e6ff; border: 1px solid #242d42; border-radius: 8px; padding: 8px; font-family: Consolas, monospace; font-size: 11px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Alineador Cuadro por Cuadro — Espada de Madera (Tobal)</h1>
+  <div class="toolbar">
+    <select id="sel-anim"></select>
+    <button id="btn-play">▶ Reproducir</button>
+    <button id="btn-onion" class="active">Cebolla: ON</button>
+    <button id="btn-mode-mark">Modo: Mover Frame</button>
+  </div>
+</header>
+
+<main>
+  <div class="stage-wrap">
+    <canvas id="cv" width="600" height="600"></canvas>
+    <div class="bar">
+      <div class="grp">
+        <button id="btn-prev">◀ Anterior</button>
+        <span id="lbl-frame" style="min-width:95px;text-align:center;font-weight:700;">Frame 1/8</span>
+        <button id="btn-next">Siguiente ▶</button>
+      </div>
+      <div class="grp">
+        <button id="btn-up">↑</button>
+        <button id="btn-left">←</button>
+        <button id="btn-down">↓</button>
+        <button id="btn-right">→</button>
+        <button id="btn-reset-f">Reset Frame</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>Cuadros de la animación</span>
+      <button id="btn-export">Exportar JSON</button>
+    </h2>
+    <div class="hint">
+      <b>Mover Frame:</b> arrastra el personaje o usa ↑ ↓ ← → para alinear sus pies/espada con el cuadro anterior (papel cebolla).<br>
+      <b>Marcar Espada:</b> toca donde debe ir la empuñadura/espada en ese frame.
+    </div>
+    <div id="frames-strip" class="frames-strip"></div>
+    <div id="info-offset" class="hint" style="color:var(--cyan);">Offset: dx=0, dy=0</div>
+    <textarea id="json-out" readonly placeholder="Pulsa Exportar JSON para copiar los ajustes y pegarlos en el chat..."></textarea>
+  </div>
+</main>
+
+<script>
+const MANIFEST = {"combo_madera_golpe2_frente_derecha":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_frente":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_frente_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_espalda":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_piquete_espalda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","hoja.png","hoja_web.png"],"combo_madera_piquete_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_frente":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_frente":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_espalda_izquierda":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_dos_manos_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","hoja.png","hoja_web.png"],"combo_madera_dos_manos_frente":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","13.png","14.png","15.png","16.png","17.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_espalda_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_espalda_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_espalda":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_dos_manos_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_izquierda":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_frente_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_espalda_derecha":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_piquete_frente":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","13.png","14.png","15.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_frente_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_piquete_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_frente_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_dos_manos_espalda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","08.png","09.png","10.png","11.png","12.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_espalda_derecha":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_golpe1_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","hoja.png","hoja_web.png"],"combo_madera_golpe2_frente_izquierda":["01.png","02.png","03.png","04.png","05.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_espalda_izquierda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"],"combo_madera_golpe3_espalda":["01.png","02.png","03.png","04.png","05.png","06.png","07.png","hoja.png","hoja_web.png"]};
+const BASE = "../assets/sprites/tobal/base/";
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+
+let curAnim = Object.keys(MANIFEST)[0];
+let curIdx = 0;
+let playing = false;
+let onion = true;
+let markMode = false; // false = mover frame, true = marcar punto de espada
+let edits = JSON.parse(localStorage.getItem("odisea_espada_edits") || "{}");
+const imgCache = {};
+
+function getImg(anim, file) {
+  const k = `${anim}/${file}`;
+  if (!imgCache[k]) {
+    const im = new Image();
+    im.src = `${BASE}${anim}/${file}`;
+    imgCache[k] = im;
+  }
+  return imgCache[k];
+}
+
+function getEdit(anim, idx) {
+  const file = MANIFEST[anim][idx];
+  const k = `${anim}/${file}`;
+  if (!edits[k]) edits[k] = { dx: 0, dy: 0, espada: null };
+  return edits[k];
+}
+
+function saveEdits() {
+  localStorage.setItem("odisea_espada_edits", JSON.stringify(edits));
+  updateInfo();
+}
+
+const selAnim = document.getElementById("sel-anim");
+Object.keys(MANIFEST).forEach(a => {
+  const opt = document.createElement("option");
+  opt.value = a; opt.textContent = a;
+  selAnim.appendChild(opt);
+});
+selAnim.onchange = () => { curAnim = selAnim.value; curIdx = 0; renderStrip(); updateInfo(); };
+
+function renderStrip() {
+  const strip = document.getElementById("frames-strip");
+  strip.innerHTML = "";
+  const files = MANIFEST[curAnim];
+  files.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.className = "f-btn" + (i === curIdx ? " cur" : "");
+    const e = edits[`${curAnim}/${f}`];
+    if (e && (e.dx !== 0 || e.dy !== 0 || e.espada)) b.classList.add("mod");
+    b.textContent = i + 1;
+    b.onclick = () => { curIdx = i; renderStrip(); updateInfo(); };
+    strip.appendChild(b);
+  });
+  document.getElementById("lbl-frame").textContent = `Frame ${curIdx + 1}/${files.length}`;
+}
+
+function updateInfo() {
+  const e = getEdit(curAnim, curIdx);
+  const espTxt = e.espada ? ` | Espada=(${e.espada.x}, ${e.espada.y})` : "";
+  document.getElementById("info-offset").textContent = `Frame ${curIdx + 1}: dx=${e.dx}, dy=${e.dy}${espTxt}`;
+}
+
+document.getElementById("btn-prev").onclick = () => {
+  const n = MANIFEST[curAnim].length;
+  curIdx = (curIdx - 1 + n) % n; renderStrip(); updateInfo();
+};
+document.getElementById("btn-next").onclick = () => {
+  const n = MANIFEST[curAnim].length;
+  curIdx = (curIdx + 1) % n; renderStrip(); updateInfo();
+};
+document.getElementById("btn-play").onclick = (e) => {
+  playing = !playing;
+  e.target.classList.toggle("active", playing);
+  e.target.textContent = playing ? "⏸ Pausar" : "▶ Reproducir";
+};
+document.getElementById("btn-onion").onclick = (e) => {
+  onion = !onion;
+  e.target.classList.toggle("active", onion);
+  e.target.textContent = onion ? "Cebolla: ON" : "Cebolla: OFF";
+};
+document.getElementById("btn-mode-mark").onclick = (e) => {
+  markMode = !markMode;
+  e.target.classList.toggle("active", markMode);
+  e.target.textContent = markMode ? "Modo: Marcar Espada" : "Modo: Mover Frame";
+};
+function nudge(dx, dy) {
+  const e = getEdit(curAnim, curIdx);
+  e.dx += dx; e.dy += dy; saveEdits(); renderStrip();
+}
+document.getElementById("btn-up").onclick = () => nudge(0, -4);
+document.getElementById("btn-down").onclick = () => nudge(0, 4);
+document.getElementById("btn-left").onclick = () => nudge(-4, 0);
+document.getElementById("btn-right").onclick = () => nudge(4, 0);
+document.getElementById("btn-reset-f").onclick = () => {
+  const f = MANIFEST[curAnim][curIdx];
+  delete edits[`${curAnim}/${f}`];
+  saveEdits(); renderStrip();
+};
+document.getElementById("btn-export").onclick = () => {
+  const clean = {};
+  for (const [k, v] of Object.entries(edits)) {
+    if (v.dx !== 0 || v.dy !== 0 || v.espada) clean[k] = v;
+  }
+  document.getElementById("json-out").value = JSON.stringify(clean, null, 2);
+};
+
+let dragging = false, dragStart = { x: 0, y: 0, dx: 0, dy: 0 };
+function toCv(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (600 / r.width), y: (e.clientY - r.top) * (600 / r.height) };
+}
+canvas.addEventListener("pointerdown", (e) => {
+  const p = toCv(e);
+  if (markMode) {
+    const ed = getEdit(curAnim, curIdx);
+    ed.espada = { x: Math.round(p.x - 300), y: Math.round(p.y - 300) };
+    saveEdits(); renderStrip();
+    return;
+  }
+  const ed = getEdit(curAnim, curIdx);
+  dragging = true;
+  dragStart = { x: p.x, y: p.y, dx: ed.dx, dy: ed.dy };
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const p = toCv(e);
+  const ed = getEdit(curAnim, curIdx);
+  ed.dx = Math.round(dragStart.dx + (p.x - dragStart.x));
+  ed.dy = Math.round(dragStart.dy + (p.y - dragStart.y));
+  saveEdits();
+});
+window.addEventListener("pointerup", () => { if (dragging) { dragging = false; renderStrip(); } });
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "ArrowUp") { e.preventDefault(); nudge(0, -2); }
+  else if (e.code === "ArrowDown") { e.preventDefault(); nudge(0, 2); }
+  else if (e.code === "ArrowLeft") { e.preventDefault(); nudge(-2, 0); }
+  else if (e.code === "ArrowRight") { e.preventDefault(); nudge(2, 0); }
+});
+
+let lastPlay = 0;
+function loop(now) {
+  if (playing && now - lastPlay > 110) {
+    lastPlay = now;
+    curIdx = (curIdx + 1) % MANIFEST[curAnim].length;
+    renderStrip(); updateInfo();
+  }
+  ctx.clearRect(0, 0, 600, 600);
+  // Guías de suelo y centro
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, 470); ctx.lineTo(600, 470); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(300, 0); ctx.lineTo(300, 600); ctx.stroke();
+
+  const files = MANIFEST[curAnim];
+  if (onion && !playing && curIdx > 0) {
+    const prevIm = getImg(curAnim, files[curIdx - 1]);
+    const pe = getEdit(curAnim, curIdx - 1);
+    if (prevIm.complete && prevIm.naturalWidth) {
+      ctx.globalAlpha = 0.35;
+      const sc = 420 / Math.max(prevIm.naturalWidth, prevIm.naturalHeight);
+      const w = prevIm.naturalWidth * sc, h = prevIm.naturalHeight * sc;
+      ctx.drawImage(prevIm, 300 - w / 2 + pe.dx, 300 - h / 2 + pe.dy, w, h);
+      ctx.globalAlpha = 1.0;
+    }
+  }
+  const im = getImg(curAnim, files[curIdx]);
+  const ed = getEdit(curAnim, curIdx);
+  if (im.complete && im.naturalWidth) {
+    const sc = 420 / Math.max(im.naturalWidth, im.naturalHeight);
+    const w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+    ctx.drawImage(im, 300 - w / 2 + ed.dx, 300 - h / 2 + ed.dy, w, h);
+  }
+  if (ed.espada) {
+    ctx.fillStyle = "#f0c96a";
+    ctx.beginPath(); ctx.arc(300 + ed.espada.x, 300 + ed.espada.y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.stroke();
+  }
+  requestAnimationFrame(loop);
+}
+renderStrip(); updateInfo();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
