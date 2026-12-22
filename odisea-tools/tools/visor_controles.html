@@ -418,9 +418,14 @@ function triggerPress(btnName) {
     pulsarCentroAstral("Mando ✕");
     return;
   }
-  if (state.astralOpen && ["ataque_cuadrado", "ataque_triangulo", "habilidad_nv10"].includes(act)) {
-    const mapId = { ataque_triangulo: "ryo", habilidad_nv10: "lian", ataque_cuadrado: "tobal" };
-    encenderDote(mapId[act], "Mando");
+  if (state.astralOpen && act === "ataque_triangulo") {
+    encenderDote(astralWheel.seleccion, "Mando △");
+    return;
+  }
+  if (state.astralOpen && (act === "ataque_cuadrado" || act === "habilidad_nv10")) {
+    const id = act === "ataque_cuadrado" ? "tobal" : "lian";
+    astralWheel.seleccion = id;
+    encenderDote(id, "Mando");
     return;
   }
 
@@ -626,6 +631,34 @@ function readInputs(dt) {
 
   state.guarding = isActionHeld("guardia", held) || state.touchGuard;
   const dpadMap = { DPAD_UP: "up", DPAD_DOWN: "down", DPAD_LEFT: "left", DPAD_RIGHT: "right" };
+  if (state.astralOpen) {
+    // En Rueda Astral: stick/D-Pad elige gajo; R1 + dirección conecta dotes para Dual
+    let ang = null;
+    if (held["DPAD_UP"] || keys["KeyW"]) ang = -Math.PI / 2;
+    else if (held["DPAD_RIGHT"] || keys["KeyD"]) ang = 0;
+    else if (held["DPAD_DOWN"] || keys["KeyS"]) ang = Math.PI / 2;
+    else if (held["DPAD_LEFT"] || keys["KeyA"]) ang = Math.PI;
+    else if (Math.hypot(mx, my) > 0.45) ang = Math.atan2(my, mx);
+    if (ang !== null) {
+      const slots = getAstralSlots();
+      let best = slots[0], bestD = 99;
+      for (const s of slots) {
+        let diff = Math.abs(Math.atan2(Math.sin(ang - s.ang), Math.cos(ang - s.ang)));
+        if (diff < bestD) { bestD = diff; best = s; }
+      }
+      if (best.id !== astralWheel.seleccion) {
+        const prevSel = astralWheel.seleccion;
+        astralWheel.seleccion = best.id;
+        if (r1Held) {
+          if (astralWheel.tiempoDote[prevSel] <= 0) encenderDote(prevSel, "Mando R1");
+          if (astralWheel.tiempoDote[best.id] <= 0) encenderDote(best.id, "Mando R1");
+          juntarDotes(prevSel, best.id);
+        }
+      }
+    }
+    for (const k of Object.keys(dpadMap)) prevHeld[k] = !!held[k];
+    return;
+  }
   for (const [k, dir] of Object.entries(dpadMap)) {
     if (held[k] && !prevHeld[k] && state.guarding) {
       toggleEspSlot(dir, "L2 + D-Pad");
@@ -782,26 +815,33 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   if (state.astralOpen) {
     const distC = Math.hypot(p.x - 640, p.y - 340);
-    if (distC <= 46) {
+    if (distC <= 50) {
       pulsarCentroAstral("Táctil Centro");
       return;
     }
     for (const d of getAstralSlots()) {
-      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.25) {
+      if (Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.55) {
         if (!astralWheel.armado) {
+          const prevUlt = astralWheel.ultimoEncendido;
+          const estabaOn = astralWheel.tiempoDote[d.id] > 0;
+          astralWheel.seleccion = d.id;
           encenderDote(d.id, "Táctil");
+          if (estabaOn && prevUlt && prevUlt !== d.id && astralWheel.tiempoDote[prevUlt] > 0) {
+            juntarDotes(prevUlt, d.id);
+          }
           astralWheel.dragFrom = d.id;
           astralWheel.dragPos = p;
         }
         return;
       }
     }
-    if (distC > 210) {
+    if (distC > 215) {
       state.astralOpen = false;
       astralWheel.dragFrom = null;
       addLog("Rueda Astral → CERRADA (los relojes siguen corriendo)", "#c084fc");
       return;
     }
+    return;
   }
   const joy = getJoyCenter();
   if (Math.hypot(p.x - joy.x, p.y - joy.y) <= joy.r * 1.15) {
@@ -891,7 +931,8 @@ window.addEventListener("pointerup", (e) => {
   if (astralWheel.dragFrom) {
     const p = toCanvasCoords(e);
     for (const d of getAstralSlots()) {
-      if (d.id !== astralWheel.dragFrom && Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.35) {
+      if (d.id !== astralWheel.dragFrom && Math.hypot(p.x - d.x, p.y - d.y) <= d.r * 1.65) {
+        if (astralWheel.tiempoDote[d.id] <= 0) encenderDote(d.id, "Conectar");
         juntarDotes(astralWheel.dragFrom, d.id);
         break;
       }
@@ -944,6 +985,7 @@ const astralWheel = {
   tiempoDote: { ryo: 0, lian: 0, tobal: 0 },
   grupo: [],
   ultimoEncendido: "",
+  seleccion: "ryo",
   armado: false,
   setArmado: [],
   tArmado: 0,
@@ -1197,9 +1239,12 @@ function loop(now) {
     ctx.fillText(astralWheel.armado ? "¡TOCA!" : "DUAL", 640, 344);
 
     for (const d of slots) {
+      const isSel = astralWheel.seleccion === d.id;
       ctx.fillStyle = d.t > 0 ? "rgba(32, 48, 82, 0.95)" : "rgba(16, 20, 32, 0.9)";
       ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = d.t > 0 ? d.col : "#475569"; ctx.lineWidth = d.t > 0 ? 3.5 : 2; ctx.stroke();
+      ctx.strokeStyle = isSel ? "#fff" : (d.t > 0 ? d.col : "#475569");
+      ctx.lineWidth = isSel ? 4 : (d.t > 0 ? 3.5 : 2);
+      ctx.stroke();
       if (d.t > 0) {
         ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
         ctx.beginPath();
