@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor del Menú Libro · Odisea Dragon</title>
+<style>
+  :root{
+    --bg:#120f0c; --panel:#1d1712; --ink:#efe4cb; --muted:#aa9c84;
+    --gold:#d8b35f; --line:#3d3126; --tinta:#2d1e12;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+  header{padding:9px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:15px;margin:0;color:var(--gold)}
+  button,select,input{font:inherit;color:inherit;background:#2a211a;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  button{cursor:pointer}
+  button:hover{border-color:var(--gold)}
+  .main{flex:1;display:flex;min-height:0}
+  .stage-wrap{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:14px;background:#0d0a08}
+  #marco{position:relative;width:1280px;height:720px;transform-origin:center center;box-shadow:0 14px 42px rgba(0,0,0,.65);background:#1b1510;flex-shrink:0}
+  #marco img.fondo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+  .item{position:absolute;cursor:move;user-select:none;outline:1px dashed rgba(216,179,95,.35)}
+  .item.sel{outline:2px solid #ffb347;z-index:20}
+  .item img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  .item .box{
+    width:100%;height:100%;padding:8px 10px;
+    background:rgba(243,226,189,.32);border:1px solid rgba(45,30,18,.45);border-radius:6px;
+    color:var(--tinta);font-weight:600;display:flex;align-items:center;justify-content:center;text-align:center;
+    pointer-events:none;
+  }
+  .item.tab .box{background:rgba(195,146,72,.82);color:#1f1309;font-size:13px;border-radius:6px 6px 0 0}
+  .asa{position:absolute;right:-6px;bottom:-6px;width:13px;height:13px;background:#ffb347;border:2px solid #1d150e;border-radius:3px;cursor:nwse-resize;display:none}
+  .item.sel .asa{display:block}
+  aside{width:320px;background:var(--panel);border-left:1px solid var(--line);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .row label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+  .list{display:flex;flex-direction:column;gap:4px;max-height:210px;overflow:auto}
+  .list button{text-align:left;padding:5px 8px;font-size:12px}
+  .list button.on{border-color:var(--gold);background:#3a2d22;color:#fff}
+  textarea{width:100%;height:150px;background:#120e0b;color:#e9dfc9;border:1px solid var(--line);border-radius:6px;padding:8px;font:11.5px/1.35 Consolas,monospace;resize:vertical}
+</style>
+</head>
+<body>
+<header>
+  <h1>Editor del Menú Libro · Odisea Dragon</h1>
+  <label>Fondo
+    <select id="bgSel">
+      <option value="../assets/ui/menu_libro_hermes/mesa_libro_v2.webp">Mesa + Libro v2</option>
+      <option value="../assets/ui/menu_libro_hermes/mesa_libro.webp">Mesa + Libro v1</option>
+      <option value="../assets/ui/menu_libro_hermes/libro.webp">Solo Libro</option>
+      <option value="../assets/ui/menu_libro_hermes/fondo_diario.webp">Fondo Diario</option>
+    </select>
+  </label>
+  <label>Zoom <input id="zoom" type="range" min="0.45" max="1.15" step="0.05" value="0.78"><span id="zv">78%</span></label>
+  <button id="btnAdd">+ Bloque texto</button>
+  <button id="btnCopy">Copiar JSON</button>
+  <button id="btnReset">Restaurar</button>
+</header>
+<div class="main">
+  <div class="stage-wrap">
+    <div id="marco"><img class="fondo" id="fondoImg" src="../assets/ui/menu_libro_hermes/mesa_libro_v2.webp" alt=""></div>
+  </div>
+  <aside>
+    <div style="font-weight:600;color:var(--gold)">Elementos del libro</div>
+    <div class="list" id="lista"></div>
+    <div class="row">
+      <label>X <input id="inX" type="number"></label>
+      <label>Y <input id="inY" type="number"></label>
+      <label>Ancho <input id="inW" type="number"></label>
+      <label>Alto <input id="inH" type="number"></label>
+    </div>
+    <label style="font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px">Etiqueta
+      <input id="inNom" type="text">
+    </label>
+    <div style="font-weight:600;color:var(--gold);margin-top:4px">JSON de posiciones</div>
+    <textarea id="out" readonly></textarea>
+  </aside>
+</div>
+<script>
+const BASE_ITEMS = [
+  { id:"tab_estado",   tipo:"tab",  nombre:"Pestaña Estado",      x:240, y:74,  w:118, h:34 },
+  { id:"tab_equipo",   tipo:"tab",  nombre:"Pestaña Equipo",      x:366, y:74,  w:118, h:34 },
+  { id:"tab_hab",      tipo:"tab",  nombre:"Pestaña Habilidades", x:492, y:74,  w:132, h:34 },
+  { id:"tab_obj",      tipo:"tab",  nombre:"Pestaña Objetos",     x:660, y:74,  w:118, h:34 },
+  { id:"tab_diario",   tipo:"tab",  nombre:"Pestaña Diario",      x:786, y:74,  w:118, h:34 },
+  { id:"tab_mapa",     tipo:"tab",  nombre:"Pestaña Mapa",        x:912, y:74,  w:118, h:34 },
+  { id:"ret_tobal",    tipo:"img",  nombre:"Retrato Tobal",       src:"../assets/ui/menu_libro_hermes/retrato_tobal.png", x:245, y:135, w:110, h:110 },
+  { id:"ret_ryo",      tipo:"img",  nombre:"Retrato Ryomi",       src:"../assets/ui/menu_libro_hermes/retrato_ryo.png",   x:245, y:265, w:110, h:110 },
+  { id:"ret_lian",     tipo:"img",  nombre:"Retrato Elian",       src:"../assets/ui/menu_libro_hermes/retrato_lian.png",  x:245, y:395, w:110, h:110 },
+  { id:"pag_izq",      tipo:"box",  nombre:"Página Izquierda (Stats)", x:372, y:135, w:240, h:455 },
+  { id:"pag_der",      tipo:"box",  nombre:"Página Derecha (Detalle)", x:668, y:135, w:365, h:455 },
+];
+let items = JSON.parse(localStorage.getItem("odisea_libro_editor_v1") || "null") || structuredClone(BASE_ITEMS);
+let selId = items[0].id;
+const marco = document.getElementById("marco");
+const lista = document.getElementById("lista");
+const out = document.getElementById("out");
+const inX = document.getElementById("inX"), inY = document.getElementById("inY"), inW = document.getElementById("inW"), inH = document.getElementById("inH"), inNom = document.getElementById("inNom");
+
+function save(){
+  localStorage.setItem("odisea_libro_editor_v1", JSON.stringify(items));
+  out.value = JSON.stringify(items.map(({id,nombre,x,y,w,h})=>({id,nombre,x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h)})), null, 2);
+}
+
+function render(){
+  marco.querySelectorAll(".item").forEach(n=>n.remove());
+  lista.innerHTML = "";
+  for(const it of items){
+    const el = document.createElement("div");
+    el.className = "item" + (it.tipo==="tab" ? " tab" : "") + (it.id===selId ? " sel" : "");
+    el.style.left = it.x+"px"; el.style.top = it.y+"px"; el.style.width = it.w+"px"; el.style.height = it.h+"px";
+    if(it.tipo==="img"){
+      const im = document.createElement("img"); im.src = it.src; el.appendChild(im);
+    } else {
+      const bx = document.createElement("div"); bx.className = "box"; bx.textContent = it.nombre; el.appendChild(bx);
+    }
+    const asa = document.createElement("div"); asa.className = "asa"; el.appendChild(asa);
+    el.onmousedown = e => {
+      e.stopPropagation();
+      selId = it.id;
+      const z = +document.getElementById("zoom").value;
+      const sx = e.clientX, sy = e.clientY, ox = it.x, oy = it.y, ow = it.w, oh = it.h;
+      const res = e.target === asa;
+      const mv = ev => {
+        const dx = (ev.clientX - sx)/z, dy = (ev.clientY - sy)/z;
+        if(res){ it.w = Math.max(30, Math.round(ow + dx)); it.h = Math.max(24, Math.round(oh + dy)); }
+        else { it.x = Math.round(ox + dx); it.y = Math.round(oy + dy); }
+        el.style.left=it.x+"px"; el.style.top=it.y+"px"; el.style.width=it.w+"px"; el.style.height=it.h+"px";
+        syncInputs(); save();
+      };
+      const up = () => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); render(); };
+      window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
+      syncInputs();
+      marco.querySelectorAll(".item").forEach((n,idx)=>n.classList.toggle("sel", items[idx].id===selId));
+      lista.querySelectorAll("button").forEach((n,idx)=>n.classList.toggle("on", items[idx].id===selId));
+    };
+    marco.appendChild(el);
+    const b = document.createElement("button");
+    b.textContent = it.nombre;
+    if(it.id===selId) b.className = "on";
+    b.onclick = () => { selId = it.id; render(); };
+    lista.appendChild(b);
+  }
+  syncInputs();
+  save();
+}
+
+function syncInputs(){
+  const it = items.find(x=>x.id===selId) || items[0];
+  if(!it) return;
+  inX.value = Math.round(it.x); inY.value = Math.round(it.y); inW.value = Math.round(it.w); inH.value = Math.round(it.h); inNom.value = it.nombre;
+}
+
+[inX,inY,inW,inH,inNom].forEach(inp=>inp.oninput=()=>{
+  const it = items.find(x=>x.id===selId); if(!it) return;
+  it.x = +inX.value||0; it.y = +inY.value||0; it.w = Math.max(24,+inW.value||24); it.h = Math.max(20,+inH.value||20); it.nombre = inNom.value;
+  render();
+});
+
+document.getElementById("bgSel").onchange = e => document.getElementById("fondoImg").src = e.target.value;
+document.getElementById("zoom").oninput = e => {
+  const v = +e.target.value;
+  marco.style.transform = `scale(${v})`;
+  document.getElementById("zv").textContent = Math.round(v*100)+"%";
+};
+document.getElementById("btnAdd").onclick = () => {
+  const id = "bloque_" + (items.length + 1);
+  items.push({ id, tipo:"box", nombre:"Bloque nuevo", x:520, y:300, w:180, h:90 });
+  selId = id; render();
+};
+document.getElementById("btnCopy").onclick = () => navigator.clipboard && navigator.clipboard.writeText(out.value);
+document.getElementById("btnReset").onclick = () => { items = structuredClone(BASE_ITEMS); selId = items[0].id; render(); };
+marco.style.transform = "scale(0.78)";
+render();
+</script>
+</body>
+</html>

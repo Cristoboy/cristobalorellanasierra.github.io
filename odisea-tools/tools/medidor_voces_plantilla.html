@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medidor de volumen de las voces · Odisea Dragón</title>
+<!-- Plantilla: tools/medir_voces.py mete las medidas y escribe tools/medidor_voces.html. No edites medidor_voces.html a mano. -->
+<style>
+  :root{--bg:#0b0e14;--panel:#121722;--ink:#eef0f8;--muted:#949cb4;--gold:#e0b85c;--line:#2b344a;
+    --tobal:#4ba3ff;--ryo:#ff6470;--lian:#5cd47f;--jimmy:#d8b780;--ok:#5cd47f;--warn:#f3b550;--mal:#ff6b6b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+  header{position:sticky;top:0;z-index:2;background:#0e121bf5;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  h1{font:600 18px Georgia,serif;color:var(--gold);margin:0}
+  .sub{color:var(--muted);font-size:11px}
+  label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}
+  select,input,button{font:inherit;color:inherit;background:#181f2e;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  button{cursor:pointer}button:hover{border-color:var(--gold)}
+  .resumen{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px}
+  .tarjeta{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:120px}
+  .tarjeta b{display:block;font-size:18px}
+  .tarjeta span{color:var(--muted);font-size:11px}
+  table{width:calc(100% - 32px);margin:0 16px 30px;border-collapse:collapse}
+  th{position:sticky;top:52px;background:#141a27;text-align:left;font-weight:600;color:var(--muted);font-size:11px;padding:6px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+  td{padding:5px 6px;border-bottom:1px solid #1c2333;vertical-align:middle}
+  tr:hover td{background:#151b29}
+  .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .quien{font-weight:600;text-transform:capitalize}
+  .texto{color:#cfd3e2;max-width:330px}
+  .ruta{color:var(--muted);font-size:11px}
+  .barra{position:relative;width:220px;height:14px;background:#0f1420;border-radius:3px}
+  .barra i{position:absolute;top:0;bottom:0;border-radius:3px}
+  .barra .obj{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--gold)}
+  .ok{color:var(--ok)}.warn{color:var(--warn)}.mal{color:var(--mal)}
+  .tipo{font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid var(--line);color:var(--muted)}
+  .play{padding:2px 8px}
+  .nota{color:var(--muted);font-size:12px;padding:0 16px 10px;max-width:1100px}
+  textarea{width:calc(100% - 32px);margin:0 16px 20px;height:160px;background:#0f1420;color:#cfd3e2;border:1px solid var(--line);border-radius:6px;font:12px Consolas,monospace;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Medidor de volumen de las voces</h1><div class="sub" id="fecha"></div></div>
+  <label>Ver <select id="filtroTipo"><option value="">todo</option><option>diálogo</option><option>burbuja</option><option>sin uso</option></select></label>
+  <label>Quién <select id="filtroQuien"><option value="">todos</option></select></label>
+  <label>Grupo <select id="filtroGrupo"><option value="">todos</option></select></label>
+  <label>Objetivo <input type="number" id="objetivo" step="0.5" style="width:70px"> LUFS</label>
+  <label>Margen <input type="number" id="margen" step="0.5" value="2" style="width:55px"> dB</label>
+  <button id="btnMediana">Objetivo = mediana</button>
+  <button id="btnJson">Ver ajustes sugeridos</button>
+</header>
+<div class="resumen" id="resumen"></div>
+<p class="nota">
+  <b>LUFS</b> = volumen que se percibe (cuanto más cerca de 0, más fuerte). <b>Archivo</b> es lo que trae el audio;
+  <b>En juego</b> le suma lo que el juego aplica: la ganancia de <code>data/voces_volumen.json</code> y, en las burbujas,
+  −2 dB más el <code>volumen_db</code> de la frase. Los diálogos van por el bus <i>Voces</i> y las burbujas por <i>Efectos</i>:
+  los deslizadores de la pantalla de Sonido también cuentan y aquí no se incluyen. <b>Desvío</b> = en juego − objetivo.
+  Si la página no suena, ábrela con <code>python tools/servidor_web.py</code> o desde la carpeta <code>tools</code> del proyecto.
+</p>
+<textarea id="salida" readonly></textarea>
+<table>
+  <thead><tr>
+    <th></th><th data-k="tipo">Tipo</th><th data-k="grupo">Grupo</th><th data-k="quien">Quién</th><th data-k="texto">Texto / archivo</th>
+    <th data-k="lufs" class="num">Archivo</th><th data-k="ajuste" class="num">Ajuste</th><th data-k="efectivo" class="num">En juego</th>
+    <th data-k="pico" class="num">Pico</th><th data-k="seg" class="num">Seg</th><th data-k="desvio" class="num">Desvío</th><th>Nivel</th>
+  </tr></thead>
+  <tbody id="cuerpo"></tbody>
+</table>
+<script>
+const DATOS = /*DATOS*/[];
+const COLOR = {tobal:"var(--tobal)", ryo:"var(--ryo)", lian:"var(--lian)", jimmy:"var(--jimmy)"};
+const MIN = -40, MAX = -8;   // escala de la barra en LUFS
+const $ = id => document.getElementById(id);
+for (const d of DATOS) {
+  d.ajuste = d.base + d.ganancia;
+  d.efectivo = d.lufs == null ? null : d.lufs + d.ajuste;
+}
+let orden = {k: "efectivo", asc: true};
+const audio = new Audio();
+
+function mediana(xs) { const s = xs.filter(x => x != null).sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : -20; }
+function f1(x, signo) { return x == null ? "—" : (signo && x > 0 ? "+" : "") + x.toFixed(1); }
+function opciones(sel, valores) { for (const v of [...new Set(valores)].filter(Boolean).sort()) sel.add(new Option(v, v)); }
+
+opciones($("filtroQuien"), DATOS.map(d => d.quien));
+opciones($("filtroGrupo"), DATOS.map(d => d.grupo));
+$("objetivo").value = mediana(DATOS.filter(d => d.tipo !== "sin uso").map(d => d.efectivo)).toFixed(1);
+$("fecha").textContent = DATOS.length + " audios medidos con ffmpeg (EBU R128). Para medir de nuevo: python tools/medir_voces.py";
+
+function visibles() {
+  const t = $("filtroTipo").value, q = $("filtroQuien").value, g = $("filtroGrupo").value;
+  return DATOS.filter(d => (!t || d.tipo === t) && (!q || d.quien === q) && (!g || d.grupo === g));
+}
+
+function pintar() {
+  const obj = parseFloat($("objetivo").value), margen = parseFloat($("margen").value);
+  for (const d of DATOS) d.desvio = d.efectivo == null ? null : d.efectivo - obj;
+  const filas = visibles().sort((a, b) => {
+    let x = a[orden.k], y = b[orden.k];
+    if (x == null) return 1; if (y == null) return -1;
+    if (typeof x === "string") return orden.asc ? x.localeCompare(y) : y.localeCompare(x);
+    return orden.asc ? x - y : y - x;
+  });
+  const pos = v => Math.max(0, Math.min(100, (v - MIN) / (MAX - MIN) * 100));
+  $("cuerpo").innerHTML = filas.map((d, i) => {
+    const cls = d.desvio == null ? "" : Math.abs(d.desvio) <= margen ? "ok" : Math.abs(d.desvio) <= margen * 2 ? "warn" : "mal";
+    const col = COLOR[d.quien] || "#8a93ad";
+    const barra = d.efectivo == null ? "" :
+      `<div class="barra"><i style="left:0;width:${pos(d.efectivo)}%;background:${col};opacity:.75"></i><span class="obj" style="left:${pos(obj)}%"></span></div>`;
+    const archivo = d.ruta.replace("res://assets/voces/", "");
+    return `<tr>
+      <td><button class="play" data-i="${DATOS.indexOf(d)}" ${d.existe ? "" : "disabled"}>▶</button></td>
+      <td><span class="tipo">${d.tipo}</span></td><td>${d.grupo}</td>
+      <td class="quien" style="color:${col}">${d.quien || "—"}</td>
+      <td class="texto">${d.texto ? d.texto.replace(/</g, "&lt;") : ""}<div class="ruta">${archivo}${d.existe ? "" : " · NO EXISTE"}</div></td>
+      <td class="num">${f1(d.lufs)}</td><td class="num">${f1(d.ajuste, true)}</td><td class="num"><b>${f1(d.efectivo)}</b></td>
+      <td class="num ${d.pico != null && d.pico > -1 ? "mal" : ""}">${f1(d.pico)}</td><td class="num">${d.seg ? d.seg.toFixed(1) : "—"}</td>
+      <td class="num ${cls}">${f1(d.desvio, true)}</td><td>${barra}</td></tr>`;
+  }).join("");
+  document.querySelectorAll(".play").forEach(b => b.onclick = () => tocar(DATOS[b.dataset.i]));
+  resumen(filas, margen);
+}
+
+function resumen(filas, margen) {
+  const ef = filas.map(d => d.desvio).filter(x => x != null);
+  const fuera = ef.filter(x => Math.abs(x) > margen).length;
+  const porQuien = {};
+  for (const d of filas) if (d.efectivo != null && d.tipo !== "sin uso") (porQuien[d.quien || "?"] ??= []).push(d.efectivo);
+  const prom = Object.entries(porQuien).map(([q, xs]) =>
+    `<div class="tarjeta"><b style="color:${COLOR[q] || "#ccc"}">${mediana(xs).toFixed(1)}</b><span>${q} · mediana (${xs.length})</span></div>`).join("");
+  const ext = ef.length ? `${Math.min(...ef).toFixed(1)} a +${Math.max(...ef).toFixed(1)}` : "—";
+  $("resumen").innerHTML =
+    `<div class="tarjeta"><b>${filas.length}</b><span>audios en la vista</span></div>
+     <div class="tarjeta"><b class="${fuera ? "warn" : "ok"}">${fuera}</b><span>fuera del margen</span></div>
+     <div class="tarjeta"><b>${ext}</b><span>desvío mín / máx (dB)</span></div>
+     <div class="tarjeta"><b class="${filas.some(d => d.pico > -1) ? "mal" : "ok"}">${filas.filter(d => d.pico > -1).length}</b><span>con pico &gt; −1 dB (riesgo de saturar)</span></div>` + prom;
+}
+
+function tocar(d) {
+  // El navegador solo baja el volumen (máx. 1.0): lo que necesite subir suena al volumen del archivo.
+  audio.src = "../" + d.ruta.replace("res://", "");
+  audio.volume = Math.min(1, Math.pow(10, d.ajuste / 20));
+  audio.currentTime = 0;
+  audio.play().catch(() => alert("No se pudo reproducir: abre la página desde la carpeta tools del proyecto."));
+}
+
+function sugeridos() {
+  // Ganancia para voces_volumen.json que deja cada audio en el objetivo (se redondea a 0.5 dB).
+  const obj = parseFloat($("objetivo").value), out = {};
+  for (const d of DATOS) {
+    if (d.lufs == null || d.tipo === "sin uso") continue;
+    const g = Math.round((obj - d.lufs - d.base) * 2) / 2;
+    if (Math.abs(g) >= 0.5) out[d.ruta] = g;
+  }
+  return JSON.stringify(out, null, 2);
+}
+
+document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+  orden = {k: th.dataset.k, asc: orden.k === th.dataset.k ? !orden.asc : true}; pintar();
+});
+["filtroTipo", "filtroQuien", "filtroGrupo", "objetivo", "margen"].forEach(id => $(id).oninput = pintar);
+$("btnMediana").onclick = () => { $("objetivo").value = mediana(visibles().filter(d => d.tipo !== "sin uso").map(d => d.efectivo)).toFixed(1); pintar(); };
+$("btnJson").onclick = () => {
+  const t = $("salida"); t.style.display = t.style.display === "block" ? "none" : "block";
+  t.value = "// Ajustes para data/voces_volumen.json que dejan todo en " + $("objetivo").value + " LUFS (no se guardan solos)\n" + sugeridos();
+};
+pintar();
+</script>
+</body>
+</html>

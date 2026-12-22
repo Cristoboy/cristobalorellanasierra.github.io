@@ -1,0 +1,232 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odisea Dragon · Menú de Herramientas</title>
+<style>
+  :root{
+    --bg:#0b0f0c; --card:#131b14; --card2:#1a241b; --ink:#eee6cf; --muted:#9da08a;
+    --gold:#d8b35f; --gold2:#f1d38b; --line:#354430;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; padding:32px 20px;
+    background:
+      radial-gradient(1000px 600px at 80% -10%, #1d2b1d 0%, transparent 60%),
+      radial-gradient(800px 500px at 0% 100%, #182117 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink); font:14px/1.45 "Segoe UI",Roboto,system-ui,sans-serif;
+    display:flex; justify-content:center; align-items:flex-start;
+  }
+  .wrap{width:100%; max-width:920px;}
+  h1{margin:0 0 6px; font-size:24px; color:var(--gold2); letter-spacing:.3px;}
+  .sub{margin:0 0 22px; color:var(--muted);}
+  .sec{margin:22px 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:1.2px; color:var(--gold);}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px;}
+  a.card{
+    display:block; text-decoration:none; color:inherit;
+    background:linear-gradient(180deg, var(--card2), var(--card));
+    border:1px solid var(--line); border-radius:12px; padding:16px 18px;
+    transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+  }
+  a.card:hover{
+    transform:translateY(-2px); border-color:var(--gold);
+    box-shadow:0 8px 22px rgba(0,0,0,.35);
+  }
+  .tag{
+    display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px;
+    border:1px solid var(--line); color:var(--gold2); margin-bottom:8px;
+  }
+  .title{font-size:16px; font-weight:600; margin:0 0 6px; color:#fff;}
+  .desc{margin:0; font-size:13px; color:var(--muted);}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Odisea Dragon RPG · Menú de Herramientas</h1>
+  <p class="sub">Acceso rápido al editor del laberinto, curadores/visores de sprites, editores de UI y pruebas locales.</p>
+
+  <div class="sec">Mapa y Escenario</div>
+  <div class="grid">
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Editor HTML</span>
+      <div class="title">Editor del Mapa del Laberinto</div>
+      <p class="desc">Versión principal con zoom hasta 400 % para acomodar objetos, cofres, árboles y props.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Copia Claude</span>
+      <div class="title">Editor del Mapa (Claude)</div>
+      <p class="desc">Copia del editor del laberinto dentro de <code>rpg-godot-claude</code>.</p>
+    </a>
+    <a class="card" href="escena_carruaje_editor.html" target="_blank">
+      <span class="tag">Escena · Cinemática</span>
+      <div class="title">Editor Escena del Carruaje</div>
+      <p class="desc">Mueve a Tobal, Ryomi, Elian, Jimmy y la cámara paso a paso durante la llegada y la charla con Jimmy.</p>
+    </a>
+    <a class="card" href="http://localhost:8060/index.html" target="_blank">
+      <span class="tag">Web Local :8060</span>
+      <div class="title">Jugar Build Web (PRINCIPAL)</div>
+      <p class="desc">Abre el juego compilado servido en <code>localhost:8060</code>.</p>
+    </a>
+  </div>
+
+  <div class="sec">Curadores y Visores de Sprites</div>
+  <div class="grid">
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Unificado · Revisión</span>
+      <div class="title">Visor Unificado de Sprites</div>
+      <p class="desc">Curador unificado de animaciones y vistas (Tobal, Ryomi, Elian y enemigos).</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">PRINCIPAL</span>
+      <div class="title">Visor de Sprites (PRINCIPAL)</div>
+      <p class="desc">Visor de sprites dentro del árbol principal <code>rpg-godot</code>.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Ocio · 56 frames</span>
+      <div class="title">Posturas de Ocio (Tobal · Elian · Ryomi)</div>
+      <p class="desc">Curador de las animaciones desde idle con arma/escudo (8 direcciones + revisión frame por frame).</p>
+    </a>
+    <a class="card" href="medidor_escala.html" target="_blank">
+      <span class="tag">Escala · alto_ref</span>
+      <div class="title">Medidor de Escala a Mano</div>
+      <p class="desc">Superpone <code>quieto</code> y <code>caminar</code>/<code>correr</code> sobre la misma línea de suelo para medir <code>alto_ref</code>.</p>
+    </a>
+    <a class="card" href="limpiador_canvas.html" target="_blank">
+      <span class="tag">Canvas · Frame por Frame</span>
+      <div class="title">Limpiador Frame por Frame</div>
+      <p class="desc">Varita mágica y borrador en HTML5 Canvas para limpiar restos blancos cuadro por cuadro y guardar directo.</p>
+    </a>
+    <a class="card" href="ajustar_ojo_jabali.html" target="_blank">
+      <span class="tag">Jabalí Grande · Ojo</span>
+      <div class="title">Alinear Ojo Cerrado (Jabalí Grande)</div>
+      <p class="desc">Coloca a mano el párpado cerrado con cicatriz sobre el ojo derecho en las vistas frontal, diagonal y derecha.</p>
+    </a>
+    <a class="card" href="visor_enemigos.html" target="_blank">
+      <span class="tag">Escarabajo · Avispa</span>
+      <div class="title">Visor de Escarabajo y Avispa</div>
+      <p class="desc">Apartados separados para revisar todas las vistas y animaciones de ataque, defensa y muerte cuadro por cuadro.</p>
+    </a>
+  </div>
+
+  <div class="sec">Curadores de Golpes y Esquivas</div>
+  <div class="grid">
+    <a class="card" href="http://127.0.0.1:8070" target="_blank">
+      <span class="tag">Unificado · Servidor local</span>
+      <div class="title">Curador Unificado (Golpes y Esquivas)</div>
+      <p class="desc">Abre el curador general en <code>127.0.0.1:8070</code> (inicia antes <code>Central\revisiones\arte_ag\_curador\abrir_curador.bat</code>).</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Esquivas · Tobal</span>
+      <div class="title">Esquivas — Tobal</div>
+      <p class="desc">Curador de frames de esquiva para Tobal.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Esquivas · Ryomi</span>
+      <div class="title">Esquivas — Ryomi</div>
+      <p class="desc">Curador de frames de esquiva para Ryomi.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Golpe · Ryomi</span>
+      <div class="title">Ryomi · Golpe débil</div>
+      <p class="desc">Curador de frames para golpe débil de Ryomi.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Golpe · Tobal</span>
+      <div class="title">Tobal · Combo madera (3 golpes)</div>
+      <p class="desc">Curador del combo de 3 golpes con espada de madera.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Golpe · Tobal</span>
+      <div class="title">Tobal · Corte acero</div>
+      <p class="desc">Curador de frames para corte acero de Tobal.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Golpe · Tobal</span>
+      <div class="title">Tobal · Corte en X</div>
+      <p class="desc">Curador de frames para corte en X de Tobal.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Golpe · Tobal</span>
+      <div class="title">Tobal · Golpe acero 2 manos</div>
+      <p class="desc">Curador de frames para golpe de acero a 2 manos.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Golpe · Tobal</span>
+      <div class="title">Tobal · Golpe débil</div>
+      <p class="desc">Curador de frames para golpe débil de Tobal.</p>
+    </a>
+  </div>
+
+  <div class="sec">Editores de Menús y Voces</div>
+  <div class="grid">
+    <a class="card" href="visor_controles.html" target="_blank">
+      <span class="tag">Controles · Pruebas</span>
+      <div class="title">Probador de Controles (Mando / Táctil)</div>
+      <p class="desc">Personaje de prueba con mando, teclado, HUD táctil y editor para cambiar botones.</p>
+    </a>
+    <a class="card" href="forja_editor.html" target="_blank">
+      <span class="tag">UI</span>
+      <div class="title">Editor del Menú de la Forja</div>
+      <p class="desc">Ajuste visual de piezas, hojas y disposición del taller de la Forja.</p>
+    </a>
+    <a class="card" href="libro_editor.html" target="_blank">
+      <span class="tag">Libro · UI</span>
+      <div class="title">Editor del Menú Libro</div>
+      <p class="desc">Acomoda pestañas, retratos y páginas del libro RPG sobre el fondo real.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Forja · UI</span>
+      <div class="title">Acomodar Esquinas (Forja)</div>
+      <p class="desc">Herramienta para acomodar esquinas y remaches de la Forja de Jimmy.</p>
+    </a>
+    <a class="card" href="visor_brillo_astrales.html" target="_blank">
+      <span class="tag">VFX · Astrales</span>
+      <div class="title">Ajustador de Brillo Astrales</div>
+      <p class="desc">Prueba y ajusta bolitas brillantes, chispas, rayos DBZ de Tobal, cristales de Ryomi y sombra de Elian.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Dotes · UI</span>
+      <div class="title">Probador Rueda de Dotes Astrales</div>
+      <p class="desc">Prototipo interactivo de la rueda de Dotes Astrales.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Arma · UI</span>
+      <div class="title">Comparador Espada de Tobal</div>
+      <p class="desc">Compara la espada pequeña completa vs el zoom actual sobre el fondo estelar.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Arma · UI</span>
+      <div class="title">Visor Escudo de Ryomi</div>
+      <p class="desc">Escudo de posturas actual vs propuesta realista, con soporte de mando.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Sprites · Tobal</span>
+      <div class="title">Tobal Escudo · 8 vistas</div>
+      <p class="desc">Guardia con el escudo de madera en las 8 direcciones, animadas en bucle (espalda, noreste y sureste corregidas con Canva; derecha rehecha en AutoSprite).</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Arma · UI</span>
+      <div class="title">Visor Carcaj de Elian</div>
+      <p class="desc">Carcaj de flechas actual vs propuesta mejorada con código, efectos y mando.</p>
+    </a>
+    <a class="card" href="nivelador_voces.html" target="_blank">
+      <span class="tag">Audio · dB</span>
+      <div class="title">Nivelador de Volumen de Voces</div>
+      <p class="desc">Mide RMS/picos reales y ajusta el volumen en dB de cada diálogo hablado y burbuja (<code>voces_volumen.json</code>).</p>
+    </a>
+    <a class="card" href="medidor_voces.html" target="_blank">
+      <span class="tag">Audio · LUFS</span>
+      <div class="title">Medidor de Volumen de Voces</div>
+      <p class="desc">Volumen real (LUFS y pico) de los 121 audios de diálogos y burbujas, con lo que aplica el juego y el desvío de cada uno. Se actualiza con <code>python tools/medir_voces.py</code>.</p>
+    </a>
+    <a class="card" href="#" onclick="alert('Esta herramienta usa archivos locales de tu PC que no están en GitHub Pages.');return false;" style="opacity:.55" target="_blank">
+      <span class="tag">Audio</span>
+      <div class="title">Voces de Burbujas</div>
+      <p class="desc">Revisión y audición de voces de diálogos.</p>
+    </a>
+  </div>
+</main>
+</body>
+</html>

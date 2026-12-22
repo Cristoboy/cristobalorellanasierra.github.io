@@ -1,0 +1,1372 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor Escena del Carruaje · Posiciones y Diálogo</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121722; --panel2:#181f2e; --ink:#eef0f8; --muted:#959cb5;
+    --gold:#e0b85c; --gold2:#f6d98e; --line:#2d364d; --accent:#6fa8ff;
+    --tobal:#4ba3ff; --ryo:#ff6470; --lian:#5cd47f; --jimmy:#d8b780; --foco:#ffd15c;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 60% -10%, #241b3c 0%, transparent 60%), var(--bg);
+    color:var(--ink); font:13px/1.4 "Segoe UI",Roboto,system-ui,sans-serif; overflow:hidden;
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:1px solid var(--line);background:linear-gradient(#222b3f,#161d2b);border-radius:7px;padding:6px 10px}
+  button:hover{border-color:var(--gold);background:linear-gradient(#2c3750,#1b2334)}
+  button.primary{border-color:#9e7e36;background:linear-gradient(#53411d,#2f2612);color:#ffe8ae;font-weight:600}
+  button.warn{border-color:#74423b;color:#f7b9b0}
+  button.active{border-color:var(--gold);background:#3a311c;color:var(--gold2)}
+  input,select{background:#0e131c;border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+  input:focus,select:focus{outline:none;border-color:var(--gold)}
+
+  .app{display:grid;grid-template-rows:auto 1fr;height:100%}
+  header.top{
+    display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line);
+    background:rgba(15,19,28,.96);flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:baseline;gap:10px}
+  .brand strong{font:600 17px/1 Georgia,serif;color:var(--gold2)}
+  .brand span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .toast{font-size:12px;color:#8be89f;min-width:90px;text-align:right}
+
+  .layout{display:grid;grid-template-columns:320px minmax(0,1fr) 310px;min-height:0;height:100%}
+  aside{min-height:0;overflow:auto;padding:12px;background:rgba(16,20,30,.95);border-right:1px solid var(--line)}
+  aside.right{border-right:0;border-left:1px solid var(--line)}
+  h2{font:600 11px/1.2 Georgia,serif;color:var(--gold);text-transform:uppercase;letter-spacing:.12em;margin:4px 0 8px}
+  h2:not(:first-child){margin-top:14px}
+
+  .playbar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .playbar button{flex:1;padding:6px 8px;font-size:12px}
+  .step-group{margin-bottom:10px}
+  .step-group-title{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:8px 0 5px}
+  .step-item{
+    display:flex;align-items:flex-start;gap:8px;padding:7px 8px;margin-bottom:5px;border-radius:8px;
+    border:1px solid #252e44;background:#141a27;cursor:pointer;transition:.1s;
+  }
+  .step-item:hover{border-color:#516085;background:#1a2234}
+  .step-item.active{border-color:var(--gold);background:#252116;box-shadow:0 0 0 1px rgba(224,184,92,.25)}
+  .step-badge{
+    flex:none;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:#222a3d;color:var(--muted);margin-top:1px
+  }
+  .step-item.active .step-badge{background:var(--gold);color:#141008}
+  .step-meta{min-width:0;flex:1}
+  .step-who{font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .step-txt{font-size:11px;color:var(--muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .kf-dot{margin-left:auto;font-size:10px;color:var(--gold)}
+
+  .stage{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;background:#080a10}
+  .stage-bar{
+    display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);
+    background:#101420;flex-wrap:wrap
+  }
+  .view-tabs{display:flex;gap:5px}
+  .coords{margin-left:auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .coords b{color:var(--gold2)}
+
+  .canvas-wrap{position:relative;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#07090f}
+  canvas#stageCanvas{display:block;width:100%;height:100%;cursor:grab}
+  canvas#stageCanvas:active{cursor:grabbing}
+
+  .mini-dialogue{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+    width:min(760px, calc(100% - 28px));pointer-events:none;
+    display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;
+    background:rgba(12,14,24,.9);border:2px solid rgba(224,184,92,.72);
+    box-shadow:0 10px 28px rgba(0,0,0,.6);
+  }
+  .mini-dialogue.hidden{display:none}
+  .mini-portrait{width:54px;height:54px;border-radius:8px;border:1px solid #4d4530;background:#191d2c;object-fit:contain;flex:none}
+  .mini-body{min-width:0;flex:1}
+  .mini-name{font-size:12px;font-weight:700;color:var(--gold2);margin-bottom:2px}
+  .mini-text{font-size:12.5px;color:#f3f4fa;line-height:1.35}
+
+  .actor-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+  .actor-btn{
+    display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#151c29;
+    font-size:12px;text-align:left
+  }
+  .actor-btn.active{border-color:var(--gold);background:#262216;color:var(--gold2)}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .card{border:1px solid var(--line);border-radius:9px;padding:10px;background:#141a26;margin-bottom:10px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  label.fld{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+  .compass{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}
+  .compass button{padding:5px 0;font-size:11px}
+  .quick-look{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+  .quick-look button{padding:5px 6px;font-size:11px}
+  .hint{font-size:11px;color:var(--muted);line-height:1.4}
+  .pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--gold2)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <strong>Escena del Carruaje · Acomodador</strong>
+      <span>Claro inicial · Parte 2 y Diálogo con Jimmy</span>
+    </div>
+    <div class="top-actions">
+      <span class="toast" id="toast"></span>
+      <button id="btnApplyAll" title="Copia las posiciones y orientaciones actuales a toda la conversación Parte 4 (líneas 0 a 15)">Aplicar a toda la charla</button>
+      <button id="btnReset" class="warn">Restaurar del juego</button>
+      <button id="btnImport">Importar JSON</button>
+      <input type="file" id="fileImport" accept=".json" hidden>
+      <button id="btnDownload">Descargar JSON</button>
+      <button id="btnCopy" class="primary">Copiar JSON para el agente</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="left">
+      <h2>Reproducción del Guion</h2>
+      <div class="playbar">
+        <button id="btnPrev">◀ Anterior</button>
+        <button id="btnPlay" class="primary">▶ Reproducir</button>
+        <button id="btnNext">Siguiente ▶</button>
+      </div>
+      <div id="stepList"></div>
+    </aside>
+
+    <section class="stage">
+      <div class="stage-bar">
+        <div class="view-tabs">
+          <button id="tabTop" class="active">Vista Planta (Mapa X/Z)</button>
+          <button id="tabCam">Vista 2.5D (Cámara del Juego)</button>
+        </div>
+        <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="chkCamBox" checked> Ver encuadre de cámara
+        </label>
+        <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="chkProps" checked> Ver props del claro
+        </label>
+        <div class="coords" id="coordsBar">Pasa el ratón por el mapa</div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="stageCanvas"></canvas>
+        <div class="mini-dialogue" id="miniDlg">
+          <img class="mini-portrait" id="miniPort" alt="">
+          <div class="mini-body">
+            <div class="mini-name" id="miniName"></div>
+            <div class="mini-text" id="miniText"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <h2>Personaje / Elemento</h2>
+      <div class="actor-list" id="actorList"></div>
+
+      <div class="card" id="inspector">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <strong id="selTitle" style="color:var(--gold2);font-size:14px">—</strong>
+          <span class="pill" id="selStatus">Heredado</span>
+        </div>
+        <div class="row">
+          <label class="fld">Posición X (m)<input type="number" step="0.05" id="inX"></label>
+          <label class="fld">Posición Z (m)<input type="number" step="0.05" id="inZ"></label>
+        </div>
+        <div class="row">
+          <button id="btnCopyActor" style="font-size:11px" title="Copiar posición X/Z y orientación mirando">📋 Copiar pos/orient.</button>
+          <button id="btnPasteActor" style="font-size:11px" disabled title="Pegar posición y orientación al elemento seleccionado en este paso">📌 Pegar pos/orient.</button>
+        </div>
+        <div id="charFields">
+          <div class="row">
+            <label class="fld">Pose / Animación
+              <select id="inPose">
+                <option value="quieto">quieto (de pie)</option>
+                <option value="arrastrar">arrastrar (en el suelo)</option>
+                <option value="postura">postura (espada apuntando)</option>
+                <option value="arco_preparar">arco_preparar (arco tenso)</option>
+                <option value="esquiva">esquiva (agachado)</option>
+                <option value="herido">herido (mejilla/golpe)</option>
+              </select>
+            </label>
+            <label class="fld">Cuadro (-1 = animado)
+              <input type="number" step="1" min="-1" max="30" id="inFrame">
+            </label>
+          </div>
+          <label class="fld" style="margin-bottom:6px">Mirando hacia (dirección 8 vías)</label>
+          <div class="compass" id="compass">
+            <button data-dx="-0.707" data-dz="-0.707">↖ NO</button>
+            <button data-dx="0" data-dz="-1">↑ N</button>
+            <button data-dx="0.707" data-dz="-0.707">↗ NE</button>
+            <button data-dx="-1" data-dz="0">← O</button>
+            <button data-dx="0" data-dz="0" disabled style="opacity:.35">•</button>
+            <button data-dx="1" data-dz="0">→ E</button>
+            <button data-dx="-0.707" data-dz="0.707">↙ SO</button>
+            <button data-dx="0" data-dz="1">↓ S</button>
+            <button data-dx="0.707" data-dz="0.707">↘ SE</button>
+          </div>
+          <div class="quick-look" id="quickLook"></div>
+          <div style="display:flex;gap:6px;margin-top:9px">
+            <button id="btnClearKf" style="flex:1;font-size:11px">Quitar cambio en este paso</button>
+          </div>
+        </div>
+      </div>
+
+      <h2>Cámara (Foco y Zoom)</h2>
+      <div class="card">
+        <div class="row">
+          <label class="fld">Foco X<input type="number" step="0.1" id="camX"></label>
+          <label class="fld">Foco Z<input type="number" step="0.1" id="camZ"></label>
+        </div>
+        <label class="fld">Distancia Zoom: <span id="camZoomVal">15.0 m</span>
+          <input type="range" min="10" max="24" step="0.5" id="camZoom">
+        </label>
+        <p class="hint" style="margin:6px 0 0">
+          La franja sombreada en la parte inferior del encuadre marca la caja de diálogo: procura dejar a los 4 personajes por encima para que no queden tapados.
+        </p>
+      </div>
+
+      <h2>Cómo usarlo</h2>
+      <p class="hint">
+        1. Elige un paso o línea del diálogo a la izquierda.<br>
+        2. Arrastra cualquier personaje o el punto dorado <b>Foco</b> tanto en <b>Vista Planta</b> como en <b>Vista 2.5D</b>.<br>
+        3. Arrastra la <b>flecha dorada</b> del personaje seleccionado para girar hacia dónde mira.<br>
+        4. Al terminar pulsa <b>Copiar JSON para el agente</b> y pégalo en el chat.
+      </p>
+    </aside>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "odisea_escena_carruaje_v1";
+
+const ACTORS = {
+  tobal:  { name:"Tobal",  color:"#4ba3ff", heightM:1.30, canPose:true },
+  ryo:    { name:"Ryomi",  color:"#ff6470", heightM:1.75, canPose:true },
+  lian:   { name:"Elian",  color:"#5cd47f", heightM:1.75, canPose:true },
+  jimmy:  { name:"Jimmy",  color:"#d8b780", heightM:1.88, canPose:true },
+  panuelo:{ name:"Pañuelo",color:"#42d674", heightM:0.45, canPose:false },
+  foco:   { name:"Foco Cámara", color:"#ffd15c", heightM:0.0, canPose:false },
+};
+
+const PORTRAITS = {
+  tobal: {
+    base:"../assets/ui/dialogo/retrato_tobal.png",
+    sorprendido:"../assets/ui/dialogo/expresiones/tobal_sorprendido.png",
+    gritando:"../assets/ui/dialogo/expresiones/tobal_gritando.png",
+    riendo:"../assets/ui/dialogo/expresiones/tobal_riendo.png",
+  },
+  ryo: {
+    base:"../assets/ui/dialogo/retrato_ryo.png",
+    enojada:"../assets/ui/dialogo/expresiones/ryo_enojada.png",
+    firme:"../assets/ui/dialogo/expresiones/ryo_firme.png",
+    preocupada:"../assets/ui/dialogo/expresiones/ryo_preocupada.png",
+  },
+  lian: {
+    base:"../assets/ui/dialogo/retrato_lian.png",
+    inquieto:"../assets/ui/dialogo/expresiones/lian_inquieto.png",
+    dolor:"../assets/ui/dialogo/expresiones/lian_dolor.png",
+  },
+  jimmy: {
+    base:"../assets/ui/dialogo/retrato_jimmy.png",
+    asombrado:"../assets/ui/dialogo/expresiones/jimmy_asombrado.png",
+    preocupado:"../assets/ui/dialogo/expresiones/jimmy_preocupado.png",
+  }
+};
+
+// Props reales tomados de scripts/world/laberinto.gd (claro inicial)
+const MAP_PROPS = [
+  { kind:"carruaje", x:-2.6, z:18.6, rot:-142, w:3.6, d:2.0, label:"Carruaje destruido" },
+  { kind:"roca", x:-4.3, z:16.9, r:0.9, label:"Peñasco" },
+  { kind:"roca", x:-3.0, z:16.5, r:0.75, label:"Roca" },
+  { kind:"roca", x:-9.4, z:17.8, r:0.85, label:"Roca" },
+  { kind:"roca", x:6.8,  z:25.8, r:0.9, label:"Roca" },
+  { kind:"arma", x:0.5,  z:20.2, label:"Espada encajada" },
+  { kind:"arma", x:-5.8, z:22.0, label:"Escudo roto" },
+  { kind:"arma", x:4.4,  z:24.4, label:"Escudo roto" },
+  { kind:"arma", x:3.2,  z:18.4, label:"Lanza rota" },
+  { kind:"arma", x:6.2,  z:20.0, label:"Espada rota" },
+  { kind:"arma", x:-4.6, z:24.6, label:"Lanza rota" },
+  { kind:"arma", x:-1.4, z:25.2, label:"Espada rota" },
+  { kind:"cerca",x:5.6,  z:16.8, rot:-14, label:"Cerca" },
+  { kind:"tronco",x:8.8, z:19.4, rot:-32, label:"Tronco caído" },
+  { kind:"ruina",x:-9.2, z:25.0, r:1.2, label:"Pilares ruinas" },
+  { kind:"ruina",x:9.6,  z:24.4, r:1.0, label:"Muro ruinas" },
+  { kind:"arbol",x:-10.8,z:20.5, r:1.3, label:"Árbol" },
+  { kind:"arbol",x:-5.6, z:15.2, r:1.2, label:"Árbol" },
+  { kind:"arbol",x:10.6, z:21.0, r:1.4, label:"Pino" },
+  { kind:"arbol",x:-4.8, z:14.2, r:1.2, label:"Árbol" },
+  { kind:"arbol",x:4.8,  z:14.4, r:1.2, label:"Árbol" },
+  { kind:"pisadas",x:0.0,z:14.8, label:"Pisadas → Norte" },
+];
+
+// Pasos exactos actuales de escena_carruaje.gd + data/dialogos.json
+const STEPS = [
+  { id:"p2_0", group:"Parte 2 · Llegada (globos)", tag:"P2·1", who:"tobal", exp:"", ui:"globo",
+    title:"Tobal mira el carruaje",
+    text:"Esto es... es el carruaje de la escuela. ¿Dónde están todos?" },
+  { id:"p2_1", group:"Parte 2 · Llegada (globos)", tag:"P2·2", who:"lian", exp:"", ui:"globo",
+    title:"Elian se agacha en el barro",
+    text:"No hay rastro de los niños ni de los soldados. Pero espera... encontré esto." },
+  { id:"p2_2", group:"Parte 2 · Llegada (globos)", tag:"P2·3", who:"ryo", exp:"", ui:"globo",
+    title:"Elian entrega pañuelo a Ryomi",
+    text:"...Gariel." },
+  { id:"p2_3", group:"Parte 2 · Llegada (globos)", tag:"P2·4", who:"lian", exp:"", ui:"globo",
+    title:"Elian le promete encontrarlo",
+    text:"Lo encontraremos, Ryo. Te lo prometo." },
+  { id:"tr_ini", group:"Transición · Arrastre", tag:"TR·1", who:"jimmy", exp:"", ui:"ninguno",
+    title:"Inicio: Jimmy sale / Tobal cae sentado",
+    text:"Jimmy sale arrastrándose debajo del carruaje; Tobal cae sentado retrocediendo sobre sus palmas." },
+  { id:"tr_fin", group:"Transición · Arrastre", tag:"TR·2", who:"tobal", exp:"", ui:"ninguno",
+    title:"Fin del deslizamiento (1.2 s)",
+    text:"Posición alcanzada justo antes de abrirse el cuadro de diálogo." },
+  { id:"l00", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L00", who:"tobal", exp:"sorprendido", ui:"dialogo",
+    text:"¡Es... es un esqueleto! ¡Un esqueleto que habla!" },
+  { id:"l01", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L01", who:"jimmy", exp:"", ui:"dialogo",
+    text:"Sí, técnicamente todos los esqueletos con lengua podemos hablar, pero la mayoría solo dice cosas sin chiste. Yo soy más interesante." },
+  { id:"l02", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L02", who:"ryo", exp:"enojada", ui:"dialogo",
+    text:"Habla rápido, huesudo. ¿Eres de la Legión?" },
+  { id:"l03", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L03", who:"jimmy", exp:"asombrado", ui:"dialogo",
+    text:"¡No, no, no! ¡Era el herrero del pueblo! Bueno, hasta que me convertí en esto. Me atraparon hace días, me subieron a la carreta y cuando volcó... quedé atascado." },
+  { id:"l04", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L04", who:"lian", exp:"inquieto", ui:"dialogo",
+    text:"¿Y por qué deberíamos creerte? Podrías ser un espía." },
+  { id:"l05", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L05", who:"jimmy", exp:"", ui:"dialogo",
+    text:"¿Un espía? Si fuera espía no estaría llorando por ayuda debajo de una carreta. Además... tienes un poco roja la mejilla." },
+  { id:"l06", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L06", who:"lian", exp:"dolor", ui:"dialogo",
+    text:"Eso no es asunto tuyo." },
+  { id:"l07", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L07", who:"tobal", exp:"gritando", ui:"dialogo",
+    text:"¡Oye, no te burles de mi amigo! Bueno... apenas nos conocemos, pero ¡es mi compañero!" },
+  { id:"l08", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L08", who:"jimmy", exp:"", ui:"dialogo",
+    text:"¡Me caen bien, muchachos! Miren, no tengo mucho que ofrecer, pero sé lo que pasó aquí..." },
+  { id:"l09", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L09", who:"ryo", exp:"firme", ui:"dialogo",
+    text:"¿Cómo lo sabes?" },
+  { id:"l10", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L10", who:"jimmy", exp:"preocupado", ui:"dialogo",
+    text:"Porque yo iba con ellos hasta que se volcó esta cosa. Seguramente iban a su guarida. Si quieren alcanzarlos tendrán que cruzar el laberinto." },
+  { id:"l11", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L11", who:"ryo", exp:"preocupada", ui:"dialogo",
+    text:"¿Y cómo piensas ayudarnos?" },
+  { id:"l12", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L12", who:"jimmy", exp:"", ui:"dialogo",
+    text:"Conozco un taller secreto dentro del laberinto. Mi antigua forja. Si me llevan con ustedes, puedo mejorar sus armas con gemas." },
+  { id:"l13", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L13", who:"tobal", exp:"riendo", ui:"dialogo",
+    text:"Nos ayudas a encontrar a los niños y nosotros te protegemos. ¿Trato hecho?" },
+  { id:"l14", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L14", who:"jimmy", exp:"preocupado", ui:"dialogo",
+    text:"Trato hecho, chico, pero yo sé defenderme. Solo alejen a los perros de mí, que les tengo mala espina." },
+  { id:"l15", group:"Parte 4 · Diálogo carruaje_jimmy", tag:"L15", who:"ryo", exp:"firme", ui:"dialogo",
+    text:"Basta de charla. Elian, guíanos. Tobal, cubre la retaguardia. Jimmy... no te atrases." },
+];
+
+function dirTowards(from, to){
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const len = Math.hypot(dx, dz) || 1;
+  return { dx: +(dx/len).toFixed(3), dz: +(dz/len).toFixed(3) };
+}
+
+function defaultKeyframes(){
+  return {
+    zoom: 15.0,
+    steps: {
+      p2_0: {
+        foco:   {x:-1.1, z:19.9},
+        tobal:  {x:0.19, z:18.48, dx:-0.723, dz:0.691, pose:"quieto", frame:-1},
+        lian:   {x:-1.35, z:19.95, dx:-0.6, dz:-0.8, pose:"quieto", frame:-1},
+        ryo:    {x:0.33, z:20.68, dx:-0.656, dz:-0.755, pose:"quieto", frame:-1},
+        jimmy:  {visible:false, x:-1.85, z:19.55, dx:0.884, dz:0.468, pose:"arrastrar", frame:0},
+        panuelo:{visible:false, x:-1.65, z:19.58},
+      },
+      p2_1: {
+        lian:   {pose:"esquiva", frame:7, dx:-0.6, dz:-0.8},
+        panuelo:{visible:true, x:-1.65, z:19.58},
+      },
+      p2_2: {
+        lian:   {x:-0.22, z:20.45, dx:0.989, dz:0.148, pose:"quieto", frame:-1},
+        ryo:    {dx:-0.989, dz:-0.148},
+        tobal:  {dx:0.018, dz:1.0},
+        panuelo:{visible:true, x:0.28, z:20.48},
+      },
+      p2_3: {},
+      tr_ini: {
+        panuelo:{visible:false},
+        foco:   {x:-0.6, z:20.4},
+        jimmy:  {visible:true, x:-0.91, z:17.82, dx:0.173, dz:0.985, pose:"arrastrar", frame:-1},
+        tobal:  {x:0.19, z:18.48, dx:0.018, dz:1.0, pose:"arrastrar", frame:-1},
+        ryo:    {x:0.45, z:20.65, dx:-0.485, dz:-0.875, pose:"quieto", frame:-1},
+        lian:   {x:-0.59, z:20.44, dx:0.119, dz:-0.993, pose:"quieto", frame:-1},
+      },
+      tr_fin: {
+        jimmy:  {x:-0.16, z:17.93, pose:"arrastrar", frame:-1},
+        tobal:  {x:0.64,  z:18.46, pose:"arrastrar", frame:-1},
+      },
+      l00: {
+        tobal:  {pose:"arrastrar", frame:0},
+        jimmy:  {pose:"arrastrar", frame:0},
+      },
+      l01: {
+        jimmy:  {pose:"quieto", frame:-1},
+      },
+      l02: {
+        ryo:    {x:0.45, z:20.15, dx:-0.456, dz:-0.89, pose:"postura", frame:0},
+      },
+      l04: {
+        lian:   {x:-0.62, z:20.4, dx:0.125, dz:-0.992, pose:"arco_preparar", frame:13},
+      },
+      l06: {
+        lian:   {pose:"herido", frame:2},
+      },
+      l07: {
+        tobal:  {x:0.62, z:18.3, dx:-0.581, dz:0.814, pose:"quieto", frame:-1},
+        lian:   {pose:"quieto", frame:-1},
+        jimmy:  {dx:0.133, dz:0.991},
+      },
+      l08: {
+        jimmy:  {dx:0.647, dz:0.763},
+      },
+      l09: {
+        ryo:    {pose:"quieto", frame:-1},
+      },
+      l13: {
+        tobal:  {dx:-0.991, dz:0.137},
+      },
+      l14: {
+        jimmy:  {x:0.2, z:18.38},
+      },
+      l15: {
+        ryo:    {dx:0, dz:-1, pose:"quieto", frame:-1},
+        lian:   {dx:0, dz:-1, pose:"quieto", frame:-1},
+        tobal:  {x:0.72, z:18.1, dx:0, dz:-1, pose:"quieto", frame:-1},
+        jimmy:  {x:0.17, z:17.83, dx:0, dz:-1, pose:"quieto", frame:-1},
+      }
+    }
+  };
+}
+
+let state = loadState();
+let curStepIdx = 6; // Empezar directo en L00 del diálogo para ver a los 4 conversando
+let selActor = "tobal";
+let viewMode = "top"; // "top" | "cam"
+let playTimer = null;
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && parsed.steps) return parsed;
+    }
+  }catch(_){}
+  return defaultKeyframes();
+}
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(_){}
+}
+
+// Evaluar el estado resuelto (heredado hasta stepIdx)
+function evaluateAt(stepIdx){
+  const res = {
+    foco:{x:-1.1, z:19.9},
+    tobal:{visible:true, x:0, z:0, dx:0, dz:1, pose:"quieto", frame:-1},
+    ryo:{visible:true, x:0, z:0, dx:0, dz:1, pose:"quieto", frame:-1},
+    lian:{visible:true, x:0, z:0, dx:0, dz:1, pose:"quieto", frame:-1},
+    jimmy:{visible:false, x:0, z:0, dx:1, dz:0, pose:"quieto", frame:-1},
+    panuelo:{visible:false, x:0, z:0},
+  };
+  for(let i=0; i<=stepIdx; i++){
+    const sid = STEPS[i].id;
+    const kf = state.steps[sid];
+    if(!kf) continue;
+    for(const k of Object.keys(kf)){
+      res[k] = Object.assign({}, res[k], kf[k]);
+    }
+  }
+  return res;
+}
+
+// Utilidad de dirección 8 sentidos (igual que SkinPersonaje.direccion8)
+const DIRS8 = ["frente","frente_derecha","derecha","espalda_derecha","espalda","espalda_izquierda","izquierda","frente_izquierda"];
+function dir8Name(dx, dz){
+  if(Math.hypot(dx, dz) < 0.001) return "frente";
+  const ang = Math.atan2(dx, dz) * 180 / Math.PI;
+  const idx = ((Math.round(ang / 45) % 8) + 8) % 8;
+  return DIRS8[idx];
+}
+
+// Caché de imágenes de sprites reales
+const spriteCache = new Map();
+function getSpriteImg(actorId, actorState){
+  const pose = actorState.pose || "quieto";
+  const d8 = dir8Name(actorState.dx, actorState.dz);
+  let dirFolder = `${pose}_${d8}`;
+  let flip = false;
+  let frameNum = actorState.frame >= 0 ? actorState.frame + 1 : 1;
+
+  if(pose === "arrastrar" && actorId === "tobal"){
+    if(d8.includes("derecha")){
+      dirFolder = d8 === "derecha" ? "arrastrar_izquierda" : "arrastrar_frente_izquierda";
+      flip = true;
+    } else if(d8 === "espalda" || d8 === "espalda_izquierda" || d8 === "espalda_derecha"){
+      dirFolder = "arrastrar_izquierda";
+    }
+    frameNum = Math.min(16, Math.max(1, frameNum));
+  } else if(pose === "arrastrar" && actorId === "jimmy"){
+    if(d8.includes("izquierda")){
+      dirFolder = d8 === "izquierda" ? "arrastrar_derecha" : "arrastrar_frente_derecha";
+      flip = true;
+    } else if(d8 === "espalda" || d8 === "espalda_derecha" || d8 === "espalda_izquierda"){
+      dirFolder = "arrastrar_derecha";
+    }
+    frameNum = Math.min(16, Math.max(1, frameNum));
+  } else if(pose === "arco_preparar"){
+    frameNum = Math.min(14, Math.max(1, frameNum));
+  } else if(pose === "esquiva" || pose === "herido"){
+    frameNum = Math.min(12, Math.max(1, frameNum));
+  } else if(pose === "postura"){
+    frameNum = Math.min(25, Math.max(1, frameNum));
+  } else {
+    frameNum = 1;
+  }
+
+  const fStr = String(frameNum).padStart(2, "0");
+  const primary = `../assets/sprites/${actorId}/base/${dirFolder}/${fStr}.png`;
+  const fallback = `../assets/sprites/${actorId}/base/quieto_${d8}/01.png`;
+  const key = primary + "|" + flip;
+
+  if(!spriteCache.has(primary)){
+    const img = new Image();
+    img.src = primary;
+    img.onerror = () => {
+      if(img.src !== new URL(fallback, location.href).href){
+        img.src = fallback;
+      }
+    };
+    img.onload = () => draw();
+    spriteCache.set(primary, img);
+  }
+  return { img: spriteCache.get(primary), flip };
+}
+
+// --- UI rendering ---
+const stepListEl = document.getElementById("stepList");
+const actorListEl = document.getElementById("actorList");
+const quickLookEl = document.getElementById("quickLook");
+
+function renderSteps(){
+  stepListEl.innerHTML = "";
+  let lastGrp = "";
+  STEPS.forEach((s, idx) => {
+    if(s.group !== lastGrp){
+      lastGrp = s.group;
+      const gt = document.createElement("div");
+      gt.className = "step-group-title";
+      gt.textContent = lastGrp;
+      stepListEl.appendChild(gt);
+    }
+    const item = document.createElement("div");
+    item.className = "step-item" + (idx === curStepIdx ? " active" : "");
+    const kf = state.steps[s.id];
+    const hasKf = kf && Object.keys(kf).length > 0;
+    const whoName = ACTORS[s.who]?.name || s.who;
+    const dotCol = ACTORS[s.who]?.color || "#aaa";
+    item.innerHTML = `
+      <span class="step-badge">${s.tag}</span>
+      <div class="step-meta">
+        <div class="step-who">
+          <span class="dot" style="background:${dotCol}"></span>
+          <span>${whoName}</span>
+          ${s.exp ? `<span style="color:var(--muted);font-weight:400;font-size:10px">(${s.exp})</span>` : ""}
+          ${hasKf ? `<span class="kf-dot" title="Tiene posiciones guardadas en este paso">📌</span>` : ""}
+        </div>
+        <div class="step-txt">${s.text}</div>
+      </div>`;
+    item.onclick = () => { curStepIdx = idx; refreshAll(); };
+    stepListEl.appendChild(item);
+  });
+}
+
+function renderActors(){
+  actorListEl.innerHTML = "";
+  for(const id of ["tobal","ryo","lian","jimmy","foco","panuelo"]){
+    const a = ACTORS[id];
+    const b = document.createElement("button");
+    b.className = "actor-btn" + (selActor === id ? " active" : "");
+    b.innerHTML = `<span class="dot" style="background:${a.color}"></span><span>${a.name}</span>`;
+    b.onclick = () => { selActor = id; refreshInspector(); draw(); };
+    actorListEl.appendChild(b);
+  }
+}
+
+function renderQuickLook(){
+  quickLookEl.innerHTML = "";
+  const targets = [
+    ["Mirar a Carruaje", () => ({x:-2.6, z:18.6})],
+    ["Mirar a Jimmy", () => evaluateAt(curStepIdx).jimmy],
+    ["Mirar a Tobal", () => evaluateAt(curStepIdx).tobal],
+    ["Mirar a Ryomi", () => evaluateAt(curStepIdx).ryo],
+    ["Mirar a Elian", () => evaluateAt(curStepIdx).lian],
+    ["Mirar al Norte", (cur) => ({x:cur.x, z:cur.z - 5})],
+  ];
+  for(const [lbl, fn] of targets){
+    const b = document.createElement("button");
+    b.textContent = lbl;
+    b.onclick = () => {
+      if(!ACTORS[selActor]?.canPose) return;
+      const ev = evaluateAt(curStepIdx)[selActor];
+      const d = dirTowards(ev, fn(ev));
+      setKf(selActor, d);
+    };
+    quickLookEl.appendChild(b);
+  }
+}
+
+function setKf(actorId, patch){
+  const sid = STEPS[curStepIdx].id;
+  if(!state.steps[sid]) state.steps[sid] = {};
+  state.steps[sid][actorId] = Object.assign({}, state.steps[sid][actorId] || {}, patch);
+  saveState();
+  refreshAll();
+}
+
+function refreshInspector(){
+  renderActors();
+  const sid = STEPS[curStepIdx].id;
+  const ev = evaluateAt(curStepIdx);
+  const a = ev[selActor];
+  document.getElementById("selTitle").textContent = ACTORS[selActor].name;
+  const isPinned = !!(state.steps[sid] && state.steps[sid][selActor]);
+  document.getElementById("selStatus").textContent = isPinned ? "📌 Fijado en este paso" : "↪ Heredado";
+  document.getElementById("inX").value = (+a.x).toFixed(2);
+  document.getElementById("inZ").value = (+a.z).toFixed(2);
+  const cf = document.getElementById("charFields");
+  cf.style.display = ACTORS[selActor].canPose ? "block" : "none";
+  if(ACTORS[selActor].canPose){
+    document.getElementById("inPose").value = a.pose || "quieto";
+    document.getElementById("inFrame").value = a.frame ?? -1;
+  }
+  document.getElementById("camX").value = (+ev.foco.x).toFixed(2);
+  document.getElementById("camZ").value = (+ev.foco.z).toFixed(2);
+  document.getElementById("camZoom").value = state.zoom;
+  document.getElementById("camZoomVal").textContent = state.zoom.toFixed(1) + " m";
+}
+
+function refreshDialogueOverlay(){
+  const s = STEPS[curStepIdx];
+  const box = document.getElementById("miniDlg");
+  if(s.ui === "ninguno"){
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const port = PORTRAITS[s.who];
+  const imgEl = document.getElementById("miniPort");
+  if(port){
+    imgEl.src = (s.exp && port[s.exp]) ? port[s.exp] : port.base;
+    imgEl.style.display = "block";
+  } else {
+    imgEl.style.display = "none";
+  }
+  const tagKind = s.ui === "globo" ? " (Globo sobre sprite)" : ` · ${s.tag}`;
+  document.getElementById("miniName").textContent = (ACTORS[s.who]?.name || s.who) + tagKind;
+  document.getElementById("miniText").textContent = s.text;
+}
+
+function refreshAll(){
+  renderSteps();
+  refreshInspector();
+  refreshDialogueOverlay();
+  draw();
+}
+
+// --- Canvas Rendering & Dragging ---
+const canvas = document.getElementById("stageCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas(){
+  const r = canvas.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(100, Math.floor(r.width * dpr));
+  canvas.height = Math.max(100, Math.floor(r.height * dpr));
+  draw();
+}
+window.addEventListener("resize", resizeCanvas);
+
+// Coordinate transforms:
+// TOP VIEW: world X in [-11.5, 11.5], Z in [12.5, 27]
+function topMetrics(){
+  const w = canvas.width, h = canvas.height;
+  const cx = -0.5, cz = 19.8;
+  const scale = Math.min(w / 18, h / 14);
+  return { w, h, cx, cz, scale };
+}
+function worldToTop(wx, wz){
+  const m = topMetrics();
+  return { x: m.w/2 + (wx - m.cx) * m.scale, y: m.h/2 + (wz - m.cz) * m.scale, s: m.scale };
+}
+function topToWorld(px, py){
+  const m = topMetrics();
+  return { x: m.cx + (px - m.w/2) / m.scale, z: m.cz + (py - m.h/2) / m.scale };
+}
+
+// 2.5D CAMERA VIEW (matches camara_25d.gd: pitch=-45°, fov=30°, MIRAR_PESO=0.8)
+function camParams(ev){
+  const d = state.zoom || 15.0;
+  const target = {
+    x: ev.foco.x * 0.8 + ev.tobal.x * 0.2,
+    y: 0.75,
+    z: ev.foco.z * 0.8 + ev.tobal.z * 0.2,
+  };
+  const pitch = 45 * Math.PI / 180;
+  const camPos = {
+    x: target.x,
+    y: target.y + d * Math.sin(pitch),
+    z: target.z + d * Math.cos(pitch),
+  };
+  return { camPos, target, pitch, fovRad: 30 * Math.PI / 180 };
+}
+function worldToCam(wx, wy, wz, cp){
+  const dx = wx - cp.camPos.x;
+  const dy = wy - cp.camPos.y;
+  const dz = wz - cp.camPos.z;
+  // Camera rotates -pitch around X: camera forward is (0, -sin, -cos), up is (0, cos, -sin)
+  const cosP = Math.cos(cp.pitch), sinP = Math.sin(cp.pitch);
+  const cx = dx;
+  const cy = dy * cosP - dz * sinP;
+  const cz = dy * sinP + dz * cosP; // negative in front of camera
+  const dist = -cz;
+  if(dist <= 0.2) return null;
+  const f = (canvas.height * 0.5) / Math.tan(cp.fovRad * 0.5);
+  return {
+    x: canvas.width * 0.5 + (cx / dist) * f,
+    y: canvas.height * 0.5 - (cy / dist) * f,
+    pxPerMeter: f / dist,
+    depth: dist
+  };
+}
+function camScreenToGround(px, py, cp){
+  const f = (canvas.height * 0.5) / Math.tan(cp.fovRad * 0.5);
+  const nx = (px - canvas.width * 0.5) / f;
+  const ny = (canvas.height * 0.5 - py) / f;
+  // Ray in camera space: (nx, ny, -1). Rotate +pitch around X to world space:
+  const cosP = Math.cos(cp.pitch), sinP = Math.sin(cp.pitch);
+  const rx = nx;
+  const ry = ny * cosP - sinP; // camera up=(0,cos,-sin), fwd=(0,-sin,-cos) -> ry = ny*cosP - 1*sinP
+  const rz = -ny * sinP - cosP;
+  if(Math.abs(ry) < 0.001) return null;
+  const t = -cp.camPos.y / ry;
+  if(t <= 0) return null;
+  return { x: cp.camPos.x + rx * t, z: cp.camPos.z + rz * t };
+}
+
+let dragState = null; // { kind:"move"|"dir", actor, ox, oz }
+const hitTargets = []; // populated each draw for pointer hit-testing
+
+function draw(){
+  if(!canvas.width) return;
+  hitTargets.length = 0;
+  const ev = evaluateAt(curStepIdx);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if(viewMode === "top"){
+    drawTopView(ev);
+  } else {
+    drawCamView(ev);
+  }
+}
+
+function drawTopView(ev){
+  const m = topMetrics();
+  const s = m.scale;
+  // Ground gradient (muddy dark purple forest clearing)
+  const grd = ctx.createRadialGradient(canvas.width*0.45, canvas.height*0.45, 20, canvas.width*0.5, canvas.height*0.5, Math.max(canvas.width,canvas.height)*0.7);
+  grd.addColorStop(0, "#1c182c");
+  grd.addColorStop(1, "#0b0d14");
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 1-meter grid
+  ctx.lineWidth = 1;
+  for(let x = -12; x <= 12; x++){
+    const p = worldToTop(x, 0);
+    ctx.strokeStyle = x === 0 ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.045)";
+    ctx.beginPath(); ctx.moveTo(p.x, 0); ctx.lineTo(p.x, canvas.height); ctx.stroke();
+    ctx.fillStyle = "rgba(180,188,215,0.35)";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(`${x}`, p.x + 3, 14);
+  }
+  for(let z = 12; z <= 27; z++){
+    const p = worldToTop(0, z);
+    ctx.strokeStyle = z === 20 ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.045)";
+    ctx.beginPath(); ctx.moveTo(0, p.y); ctx.lineTo(canvas.width, p.y); ctx.stroke();
+    ctx.fillStyle = "rgba(180,188,215,0.35)";
+    ctx.fillText(`z=${z}`, 6, p.y - 4);
+  }
+
+  // Props
+  if(document.getElementById("chkProps").checked){
+    for(const p of MAP_PROPS){
+      const pt = worldToTop(p.x, p.z);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      if(p.kind === "carruaje"){
+        ctx.rotate(-p.rot * Math.PI / 180);
+        ctx.fillStyle = "rgba(92, 66, 48, 0.85)";
+        ctx.strokeStyle = "#caa26b";
+        ctx.lineWidth = 2;
+        ctx.fillRect(-p.w*s/2, -p.d*s/2, p.w*s, p.d*s);
+        ctx.strokeRect(-p.w*s/2, -p.d*s/2, p.w*s, p.d*s);
+        // Ruedas rotas
+        ctx.fillStyle = "#3f2c1f";
+        ctx.fillRect(-p.w*s*0.42, -p.d*s*0.6, p.w*s*0.25, p.d*s*0.14);
+        ctx.fillRect(p.w*s*0.15, p.d*s*0.46, p.w*s*0.25, p.d*s*0.14);
+        ctx.rotate(p.rot * Math.PI / 180);
+        ctx.fillStyle = "#f2d699";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Carruaje (-2.6, 18.6)", 0, 4);
+      } else if(p.kind === "arbol"){
+        ctx.fillStyle = "rgba(38, 66, 46, 0.45)";
+        ctx.strokeStyle = "rgba(96, 148, 102, 0.5)";
+        ctx.beginPath(); ctx.arc(0, 0, p.r*s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      } else if(p.kind === "roca" || p.kind === "ruina"){
+        ctx.fillStyle = "rgba(85, 88, 105, 0.5)";
+        ctx.strokeStyle = "rgba(150, 156, 180, 0.45)";
+        ctx.beginPath(); ctx.arc(0, 0, (p.r||0.8)*s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      } else if(p.kind === "pisadas"){
+        ctx.fillStyle = "rgba(195,180,140,0.65)";
+        ctx.font = "11px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("⬆ " + p.label, 0, 0);
+      } else {
+        ctx.fillStyle = "rgba(170,150,115,0.6)";
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.font = "10px sans-serif";
+        ctx.fillText(p.label, 8, 3);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Encuadre de cámara (proyección real del frustum al suelo y=0)
+  if(document.getElementById("chkCamBox").checked){
+    const cp = camParams(ev);
+    const tl = camScreenToGround(0, 0, cp);
+    const tr = camScreenToGround(canvas.width, 0, cp);
+    const br = camScreenToGround(canvas.width, canvas.height, cp);
+    const bl = camScreenToGround(0, canvas.height, cp);
+    const dlgTopL = camScreenToGround(0, canvas.height * 0.74, cp);
+    const dlgTopR = camScreenToGround(canvas.width, canvas.height * 0.74, cp);
+    if(tl && tr && br && bl){
+      const pts = [tl, tr, br, bl].map(q => worldToTop(q.x, q.z));
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 209, 92, 0.55)";
+      ctx.setLineDash([7, 5]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      pts.forEach((p,i)=> i===0 ? ctx.moveTo(p.x,p.y) : ctx.lineTo(p.x,p.y));
+      ctx.closePath(); ctx.stroke();
+      ctx.setLineDash([]);
+      // Franja zona de diálogo en parte inferior de pantalla
+      if(dlgTopL && dlgTopR){
+        const dl = worldToTop(dlgTopL.x, dlgTopL.z), dr = worldToTop(dlgTopR.x, dlgTopR.z);
+        ctx.fillStyle = "rgba(15, 12, 26, 0.52)";
+        ctx.beginPath();
+        ctx.moveTo(dl.x, dl.y); ctx.lineTo(dr.x, dr.y);
+        ctx.lineTo(pts[2].x, pts[2].y); ctx.lineTo(pts[3].x, pts[3].y);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "rgba(255, 209, 92, 0.75)";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("Zona caja de diálogo (abajo)", (dl.x + dr.x)/2 - 70, (dl.y + pts[2].y)/2);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Movimiento de transición si estamos en tr_ini o tr_fin
+  if(STEPS[curStepIdx].id === "tr_ini" || STEPS[curStepIdx].id === "tr_fin"){
+    const evIni = evaluateAt(4), evFin = evaluateAt(5);
+    for(const cid of ["jimmy","tobal"]){
+      const p0 = worldToTop(evIni[cid].x, evIni[cid].z);
+      const p1 = worldToTop(evFin[cid].x, evFin[cid].z);
+      ctx.save();
+      ctx.strokeStyle = ACTORS[cid].color;
+      ctx.setLineDash([4,4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(p0.x,p0.y); ctx.lineTo(p1.x,p1.y); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Dibujar Pañuelo si visible
+  if(ev.panuelo.visible){
+    const pt = worldToTop(ev.panuelo.x, ev.panuelo.z);
+    ctx.save();
+    ctx.fillStyle = "#31b866";
+    ctx.strokeStyle = "#ffd86b";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 10, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "10px sans-serif";
+    ctx.fillText("Pañuelo", pt.x + 13, pt.y + 3);
+    ctx.restore();
+    hitTargets.push({ actor:"panuelo", kind:"move", x:pt.x, y:pt.y, r:16 });
+  }
+
+  // Dibujar Foco de Cámara
+  {
+    const pf = worldToTop(ev.foco.x, ev.foco.z);
+    ctx.save();
+    ctx.strokeStyle = selActor === "foco" ? "#fff" : "#ffd15c";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(pf.x, pf.y, 11, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pf.x-15, pf.y); ctx.lineTo(pf.x+15, pf.y); ctx.moveTo(pf.x, pf.y-15); ctx.lineTo(pf.x, pf.y+15); ctx.stroke();
+    ctx.fillStyle = "#ffd15c"; ctx.font = "bold 10.5px sans-serif";
+    ctx.fillText("FOCO", pf.x + 14, pf.y - 8);
+    ctx.restore();
+    hitTargets.push({ actor:"foco", kind:"move", x:pf.x, y:pf.y, r:16 });
+  }
+
+  // Dibujar Personajes ordenados por Z (como en Godot)
+  const chars = ["tobal","ryo","lian","jimmy"].filter(id => ev[id].visible !== false);
+  chars.sort((a,b)=> ev[a].z - ev[b].z);
+
+  for(const id of chars){
+    const st = ev[id];
+    const info = ACTORS[id];
+    const pt = worldToTop(st.x, st.z);
+    const selected = selActor === id;
+    const isSpeaker = STEPS[curStepIdx].who === id && STEPS[curStepIdx].ui !== "ninguno";
+
+    // Sombra en suelo
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath(); ctx.ellipse(pt.x, pt.y + 4, 22, 10, 0, 0, Math.PI*2); ctx.fill();
+
+    // Anillo de selección / hablando
+    ctx.strokeStyle = selected ? "#ffffff" : (isSpeaker ? "#ffe074" : info.color);
+    ctx.lineWidth = selected ? 3 : 2;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, selected ? 26 : 21, 0, Math.PI*2); ctx.stroke();
+
+    // Flecha de dirección mirando
+    const len = Math.hypot(st.dx, st.dz) || 1;
+    const ux = st.dx / len, uz = st.dz / len;
+    const hx = pt.x + ux * 38, hy = pt.y + uz * 38;
+    ctx.strokeStyle = selected ? "#ffe58f" : info.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = selected ? "#ffe58f" : info.color;
+    ctx.beginPath(); ctx.arc(hx, hy, selected ? 7 : 5, 0, Math.PI*2); ctx.fill();
+    if(selected){
+      hitTargets.push({ actor:id, kind:"dir", x:hx, y:hy, r:14 });
+    }
+
+    // Sprite encima del punto
+    const sp = getSpriteImg(id, st);
+    if(sp.img && sp.img.complete && sp.img.naturalWidth > 0){
+      const targetH = Math.max(46, info.heightM * s * 0.72);
+      const ratio = sp.img.naturalWidth / sp.img.naturalHeight;
+      const drawW = targetH * ratio, drawH = targetH;
+      ctx.save();
+      ctx.translate(pt.x, pt.y + 8);
+      if(sp.flip) ctx.scale(-1, 1);
+      ctx.drawImage(sp.img, -drawW/2, -drawH, drawW, drawH);
+      ctx.restore();
+    }
+
+    // Etiqueta nombre + pose
+    ctx.fillStyle = "rgba(10,12,20,0.85)";
+    const tag = `${info.name}${st.pose && st.pose !== "quieto" ? " ["+st.pose+"]" : ""}`;
+    ctx.font = "bold 11px sans-serif";
+    const tw = ctx.measureText(tag).width + 10;
+    ctx.fillRect(pt.x - tw/2, pt.y + 13, tw, 17);
+    ctx.strokeStyle = info.color; ctx.lineWidth = 1;
+    ctx.strokeRect(pt.x - tw/2, pt.y + 13, tw, 17);
+    ctx.fillStyle = isSpeaker ? "#ffe58f" : "#eef2ff";
+    ctx.textAlign = "center";
+    ctx.fillText(tag, pt.x, pt.y + 25);
+    ctx.restore();
+
+    hitTargets.push({ actor:id, kind:"move", x:pt.x, y:pt.y - 10, r:28 });
+  }
+}
+
+function drawCamView(ev){
+  const cp = camParams(ev);
+  // Cielo morado bosque nocturno
+  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sky.addColorStop(0, "#120c24");
+  sky.addColorStop(0.35, "#231a3e");
+  sky.addColorStop(1, "#0d0f1a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Rejilla en perspectiva del suelo Y=0
+  ctx.lineWidth = 1;
+  for(let x=-10; x<=10; x+=2){
+    const a = worldToCam(x, 0, 12, cp), b = worldToCam(x, 0, 26, cp);
+    if(a && b){
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    }
+  }
+  for(let z=12; z<=26; z+=2){
+    const a = worldToCam(-10, 0, z, cp), b = worldToCam(10, 0, z, cp);
+    if(a && b){
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    }
+  }
+
+  // Props ordenados por profundidad
+  const drawables = [];
+  if(document.getElementById("chkProps").checked){
+    for(const p of MAP_PROPS){
+      const proj = worldToCam(p.x, 0, p.z, cp);
+      if(!proj) continue;
+      drawables.push({ depth:proj.depth, fn: () => {
+        ctx.save();
+        if(p.kind === "carruaje"){
+          // Caja 3D aproximada del carruaje volcado
+          const hw = p.w/2, hd = p.d/2, ang = -p.rot * Math.PI/180;
+          const corners = [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([lx,lz])=>{
+            const rx = p.x + lx*Math.cos(ang) - lz*Math.sin(ang);
+            const rz = p.z + lx*Math.sin(ang) + lz*Math.cos(ang);
+            return [worldToCam(rx, 0, rz, cp), worldToCam(rx, 1.35, rz, cp)];
+          });
+          if(corners.every(c => c[0] && c[1])){
+            ctx.fillStyle = "rgba(86,60,44,0.86)";
+            ctx.strokeStyle = "#cda46b"; ctx.lineWidth = 2;
+            ctx.beginPath();
+            corners.forEach((c,i)=> i===0 ? ctx.moveTo(c[1].x,c[1].y) : ctx.lineTo(c[1].x,c[1].y));
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath();
+            corners.forEach((c,i)=> i===0 ? ctx.moveTo(c[0].x,c[0].y) : ctx.lineTo(c[0].x,c[0].y));
+            ctx.closePath(); ctx.stroke();
+            for(const c of corners){ ctx.beginPath(); ctx.moveTo(c[0].x,c[0].y); ctx.lineTo(c[1].x,c[1].y); ctx.stroke(); }
+          }
+        } else if(p.kind === "arbol"){
+          const top = worldToCam(p.x, 3.5, p.z, cp);
+          if(top){
+            ctx.strokeStyle = "rgba(82,118,86,0.55)";
+            ctx.fillStyle = "rgba(28,44,32,0.55)";
+            ctx.beginPath(); ctx.ellipse(top.x, top.y, 1.1*proj.pxPerMeter, 1.4*proj.pxPerMeter, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          }
+        } else if(p.kind === "roca"){
+          const rpx = (p.r||0.7) * proj.pxPerMeter;
+          ctx.fillStyle = "rgba(80,84,98,0.75)";
+          ctx.beginPath(); ctx.ellipse(proj.x, proj.y - rpx*0.35, rpx, rpx*0.65, 0, 0, Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+      }});
+    }
+  }
+
+  // Pañuelo
+  if(ev.panuelo.visible){
+    const proj = worldToCam(ev.panuelo.x, 0.25, ev.panuelo.z, cp);
+    if(proj){
+      drawables.push({ depth:proj.depth, fn: () => {
+        ctx.fillStyle = "#31b866"; ctx.strokeStyle="#ffd86b"; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.arc(proj.x, proj.y, 8, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        hitTargets.push({ actor:"panuelo", kind:"move", x:proj.x, y:proj.y, r:16 });
+      }});
+    }
+  }
+
+  // Personajes
+  for(const id of ["tobal","ryo","lian","jimmy"]){
+    const st = ev[id];
+    if(st.visible === false) continue;
+    const proj = worldToCam(st.x, 0, st.z, cp);
+    if(!proj) continue;
+    const info = ACTORS[id];
+    drawables.push({ depth:proj.depth, fn: () => {
+      const selected = selActor === id;
+      const sp = getSpriteImg(id, st);
+      const hPx = info.heightM * proj.pxPerMeter * 0.95;
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.beginPath(); ctx.ellipse(proj.x, proj.y, 0.42*proj.pxPerMeter, 0.18*proj.pxPerMeter, 0, 0, Math.PI*2); ctx.fill();
+
+      if(selected){
+        ctx.strokeStyle = "#ffe58f"; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(proj.x, proj.y, 0.5*proj.pxPerMeter, 0.22*proj.pxPerMeter, 0, 0, Math.PI*2); ctx.stroke();
+      }
+      if(sp.img && sp.img.complete && sp.img.naturalWidth > 0){
+        const ratio = sp.img.naturalWidth / sp.img.naturalHeight;
+        // Ajuste visual aprox si está acostado/sentado
+        const scaleH = (st.pose === "arrastrar" && id === "jimmy") ? hPx * 0.65 :
+                       (st.pose === "arrastrar" && id === "tobal") ? hPx * 0.92 : hPx;
+        const wPx = scaleH * ratio;
+        ctx.save();
+        ctx.translate(proj.x, proj.y);
+        if(sp.flip) ctx.scale(-1, 1);
+        ctx.drawImage(sp.img, -wPx/2, -scaleH, wPx, scaleH);
+        ctx.restore();
+        hitTargets.push({ actor:id, kind:"move", x:proj.x, y:proj.y - scaleH*0.5, r:Math.max(24, scaleH*0.45) });
+      } else {
+        hitTargets.push({ actor:id, kind:"move", x:proj.x, y:proj.y - 20, r:26 });
+      }
+      // Etiqueta
+      ctx.fillStyle = "rgba(8,10,18,0.82)";
+      ctx.font = "bold 11px sans-serif";
+      const tw = ctx.measureText(info.name).width + 10;
+      ctx.fillRect(proj.x - tw/2, proj.y + 4, tw, 16);
+      ctx.fillStyle = selected ? "#ffe58f" : info.color;
+      ctx.textAlign = "center";
+      ctx.fillText(info.name, proj.x, proj.y + 15);
+      ctx.restore();
+    }});
+  }
+
+  drawables.sort((a,b) => b.depth - a.depth);
+  drawables.forEach(d => d.fn());
+
+  // Foco cruz en 2.5D
+  const pf = worldToCam(ev.foco.x, 0, ev.foco.z, cp);
+  if(pf){
+    ctx.save();
+    ctx.strokeStyle = "#ffd15c"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(pf.x, pf.y, 10, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = "#ffd15c"; ctx.font = "bold 10px sans-serif";
+    ctx.fillText("FOCO", pf.x + 13, pf.y - 6);
+    ctx.restore();
+    hitTargets.push({ actor:"foco", kind:"move", x:pf.x, y:pf.y, r:16 });
+  }
+}
+
+// --- Pointer Drag ---
+function canvasPos(e){
+  const r = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr };
+}
+canvas.addEventListener("pointerdown", e => {
+  const p = canvasPos(e);
+  for(let i = hitTargets.length - 1; i >= 0; i--){
+    const ht = hitTargets[i];
+    if(Math.hypot(p.x - ht.x, p.y - ht.y) <= ht.r){
+      selActor = ht.actor;
+      dragState = { kind: ht.kind, actor: ht.actor };
+      canvas.setPointerCapture(e.pointerId);
+      refreshInspector();
+      draw();
+      return;
+    }
+  }
+});
+canvas.addEventListener("pointermove", e => {
+  const p = canvasPos(e);
+  const ev = evaluateAt(curStepIdx);
+  const wpt = viewMode === "top" ? topToWorld(p.x, p.y) : camScreenToGround(p.x, p.y, camParams(ev));
+  if(wpt){
+    document.getElementById("coordsBar").innerHTML = `Cursor: <b>X=${wpt.x.toFixed(2)}</b>, <b>Z=${wpt.z.toFixed(2)}</b>`;
+  }
+  if(!dragState || !wpt) return;
+  if(dragState.kind === "move"){
+    setKf(dragState.actor, { x: +wpt.x.toFixed(2), z: +wpt.z.toFixed(2) });
+  } else if(dragState.kind === "dir"){
+    const a = ev[dragState.actor];
+    const d = dirTowards(a, wpt);
+    setKf(dragState.actor, d);
+  }
+});
+canvas.addEventListener("pointerup", e => {
+  if(dragState){
+    dragState = null;
+    try{ canvas.releasePointerCapture(e.pointerId); }catch(_){}
+  }
+});
+
+// --- Controls wiring ---
+document.getElementById("tabTop").onclick = () => {
+  viewMode = "top";
+  document.getElementById("tabTop").classList.add("active");
+  document.getElementById("tabCam").classList.remove("active");
+  draw();
+};
+document.getElementById("tabCam").onclick = () => {
+  viewMode = "cam";
+  document.getElementById("tabCam").classList.add("active");
+  document.getElementById("tabTop").classList.remove("active");
+  draw();
+};
+document.getElementById("chkCamBox").onchange = draw;
+document.getElementById("chkProps").onchange = draw;
+
+document.getElementById("inX").onchange = e => setKf(selActor, { x: parseFloat(e.target.value) || 0 });
+document.getElementById("inZ").onchange = e => setKf(selActor, { z: parseFloat(e.target.value) || 0 });
+document.getElementById("inPose").onchange = e => setKf(selActor, { pose: e.target.value });
+document.getElementById("inFrame").onchange = e => setKf(selActor, { frame: parseInt(e.target.value, 10) || -1 });
+
+document.getElementById("camX").onchange = e => setKf("foco", { x: parseFloat(e.target.value) || 0 });
+document.getElementById("camZ").onchange = e => setKf("foco", { z: parseFloat(e.target.value) || 0 });
+document.getElementById("camZoom").oninput = e => {
+  state.zoom = parseFloat(e.target.value) || 15.0;
+  saveState();
+  document.getElementById("camZoomVal").textContent = state.zoom.toFixed(1) + " m";
+  draw();
+};
+
+document.getElementById("compass").querySelectorAll("button[data-dx]").forEach(b => {
+  b.onclick = () => {
+    if(!ACTORS[selActor]?.canPose) return;
+    setKf(selActor, { dx: parseFloat(b.dataset.dx), dz: parseFloat(b.dataset.dz) });
+  };
+});
+
+let copiedActor = null;
+function updatePasteBtn(){
+  const b = document.getElementById("btnPasteActor");
+  if(!copiedActor){
+    b.disabled = true;
+    b.textContent = "📌 Pegar pos/orient.";
+    return;
+  }
+  b.disabled = false;
+  b.textContent = `📌 Pegar (${copiedActor.label})`;
+}
+
+document.getElementById("btnCopyActor").onclick = () => {
+  const ev = evaluateAt(curStepIdx);
+  const a = ev[selActor];
+  const info = ACTORS[selActor];
+  copiedActor = {
+    label: info.name,
+    x: +(+a.x).toFixed(2),
+    z: +(+a.z).toFixed(2),
+    hasDir: !!info.canPose,
+    dx: info.canPose ? +(+a.dx).toFixed(3) : undefined,
+    dz: info.canPose ? +(+a.dz).toFixed(3) : undefined,
+  };
+  updatePasteBtn();
+  toast(copiedActor.hasDir
+    ? `Copiada pos. y orientación de ${info.name}`
+    : `Copiada posición de ${info.name}`);
+};
+
+document.getElementById("btnPasteActor").onclick = () => {
+  if(!copiedActor) return;
+  const patch = { x: copiedActor.x, z: copiedActor.z };
+  if(ACTORS[selActor]?.canPose && copiedActor.hasDir){
+    patch.dx = copiedActor.dx;
+    patch.dz = copiedActor.dz;
+  }
+  setKf(selActor, patch);
+  toast(`Pegado en ${ACTORS[selActor].name}`);
+};
+
+document.getElementById("btnClearKf").onclick = () => {
+  const sid = STEPS[curStepIdx].id;
+  if(state.steps[sid] && state.steps[sid][selActor]){
+    delete state.steps[sid][selActor];
+    saveState();
+    refreshAll();
+    toast("Cambio quitado en este paso");
+  }
+};
+
+document.getElementById("btnApplyAll").onclick = () => {
+  const ev = evaluateAt(curStepIdx);
+  // Fija el acomodo actual en L00 y limpia cambios de posición (manteniendo solo poses/miradas si quieres? Mejor copia x,z a L00 y limpia x,z heredados en L01..L15)
+  state.steps.l00 = state.steps.l00 || {};
+  for(const id of ["tobal","ryo","lian","jimmy"]){
+    state.steps.l00[id] = Object.assign({}, state.steps.l00[id] || {}, {
+      x: +ev[id].x.toFixed(2),
+      z: +ev[id].z.toFixed(2),
+      dx: +ev[id].dx.toFixed(3),
+      dz: +ev[id].dz.toFixed(3),
+    });
+  }
+  state.steps.l00.foco = { x: +ev.foco.x.toFixed(2), z: +ev.foco.z.toFixed(2) };
+  for(let i = 7; i < STEPS.length; i++){
+    const sid = STEPS[i].id;
+    if(state.steps[sid]){
+      for(const id of ["tobal","ryo","lian","jimmy","foco"]){
+        if(state.steps[sid][id]){
+          delete state.steps[sid][id].x;
+          delete state.steps[sid][id].z;
+        }
+      }
+    }
+  }
+  saveState();
+  refreshAll();
+  toast("Posiciones aplicadas a L00–L15");
+};
+
+document.getElementById("btnPrev").onclick = () => { curStepIdx = Math.max(0, curStepIdx - 1); refreshAll(); };
+document.getElementById("btnNext").onclick = () => { curStepIdx = Math.min(STEPS.length - 1, curStepIdx + 1); refreshAll(); };
+document.getElementById("btnPlay").onclick = () => {
+  const b = document.getElementById("btnPlay");
+  if(playTimer){
+    clearInterval(playTimer); playTimer = null;
+    b.textContent = "▶ Reproducir";
+  } else {
+    b.textContent = "⏹ Pausar";
+    playTimer = setInterval(() => {
+      curStepIdx = (curStepIdx + 1) % STEPS.length;
+      refreshAll();
+    }, 1700);
+  }
+};
+
+document.getElementById("btnReset").onclick = () => {
+  if(!confirm("¿Restaurar todas las posiciones originales de escena_carruaje.gd?")) return;
+  state = defaultKeyframes();
+  saveState();
+  refreshAll();
+  toast("Valores restaurados");
+};
+
+function buildExportPayload(){
+  const resolved = {};
+  STEPS.forEach((s, idx) => { resolved[s.id] = evaluateAt(idx); });
+  return {
+    escena: "escena_carruaje",
+    zoom: state.zoom,
+    keyframes: state.steps,
+    resumen_pasos: resolved,
+  };
+}
+
+document.getElementById("btnCopy").onclick = async () => {
+  const txt = JSON.stringify(buildExportPayload(), null, 2);
+  try{
+    await navigator.clipboard.writeText(txt);
+    toast("JSON copiado al portapapeles");
+  }catch(_){
+    prompt("Copia este JSON:", txt);
+  }
+};
+
+document.getElementById("btnDownload").onclick = () => {
+  const blob = new Blob([JSON.stringify(buildExportPayload(), null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "carruaje_posiciones.json";
+  a.click();
+  toast("Descargado carruaje_posiciones.json");
+};
+
+document.getElementById("btnImport").onclick = () => document.getElementById("fileImport").click();
+document.getElementById("fileImport").onchange = e => {
+  const f = e.target.files?.[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const data = JSON.parse(String(r.result));
+      if(data.keyframes){ state = { zoom: data.zoom || 15.0, steps: data.keyframes }; }
+      else if(data.steps){ state = data; }
+      saveState(); refreshAll(); toast("JSON importado");
+    }catch(err){ alert("JSON inválido: " + err.message); }
+  };
+  r.readAsText(f);
+};
+
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  setTimeout(() => { if(t.textContent === msg) t.textContent = ""; }, 2600);
+}
+
+renderQuickLook();
+resizeCanvas();
+refreshAll();
+</script>
+</body>
+</html>

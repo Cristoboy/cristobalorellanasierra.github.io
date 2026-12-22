@@ -1,0 +1,1705 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visor · Escarabajo Acorazado y Avispa Gigante</title>
+<style>
+  :root{
+    --bg:#0d1114; --panel:#151c22; --panel2:#1b242c; --ink:#eef2f6; --muted:#93a2b2;
+    --accent:#5ee06e; --gold:#e5c16c; --line:#283440;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:20px; background:var(--bg); color:var(--ink);
+    font:14px/1.45 "Segoe UI",Roboto,system-ui,sans-serif;
+  }
+  .wrap{max-width:1320px; margin:0 auto;}
+  header{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+    margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--line);
+  }
+  h1{margin:0; font-size:21px; color:var(--gold);}
+  .tabs{display:flex; gap:10px;}
+  .tab{
+    padding:9px 18px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel); color:var(--ink); cursor:pointer; font-weight:600; font-size:14px;
+  }
+  .tab.active{
+    background:linear-gradient(180deg, #243528, #19251c);
+    border-color:var(--accent); color:#b9ffbe;
+  }
+  .controls{
+    display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:12px 16px; margin-bottom:16px;
+  }
+  .anim-pills{display:flex; flex-wrap:wrap; gap:6px; flex:1 1 520px;}
+  .pill{
+    padding:6px 12px; border-radius:999px; border:1px solid var(--line);
+    background:var(--panel2); color:var(--muted); cursor:pointer; font-size:13px; font-weight:500;
+  }
+  .pill:hover{border-color:#5b738b; color:#fff;}
+  .pill.active{background:#23372a; border-color:var(--accent); color:#d8ffdc;}
+  .player-bar{display:flex; flex-wrap:wrap; align-items:center; gap:10px;}
+  button.btn{
+    padding:7px 13px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel2); color:#fff; cursor:pointer; font-weight:600;
+  }
+  button.btn:hover{border-color:var(--gold);}
+  label.ctl{display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px;}
+  input[type=range]{accent-color:var(--accent); cursor:pointer;}
+  select{
+    background:var(--panel2); color:#fff; border:1px solid var(--line);
+    border-radius:7px; padding:5px 8px;
+  }
+
+  .main-grid{
+    display:grid; grid-template-columns:360px 1fr; gap:16px; align-items:start;
+  }
+  @media (max-width:960px){ .main-grid{grid-template-columns:1fr;} }
+
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px;
+  }
+  .card h2{margin:0 0 10px; font-size:15px; color:var(--gold);}
+  .stage{
+    width:100%; aspect-ratio:1/1; border-radius:10px; border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative;
+  }
+  .bg-dark{background:#181d22;}
+  .bg-checker{
+    background-image:linear-gradient(45deg,#242a31 25%,transparent 25%),
+      linear-gradient(-45deg,#242a31 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#242a31 75%),
+      linear-gradient(-45deg,transparent 75%,#242a31 75%);
+    background-size:20px 20px; background-position:0 0,0 10px,10px -10px,-10px 0;
+    background-color:#1a2026;
+  }
+  .bg-forest{background:radial-gradient(circle at 50% 60%, #1e2d3b, #0c1218);}
+  .stage img{width:88%; height:88%; object-fit:contain; image-rendering:auto; position:relative; z-index:2;}
+  .hud-info{
+    display:flex; justify-content:space-between; margin-top:8px; color:var(--muted); font-size:12px;
+  }
+
+  .dir-grid{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;
+  }
+  @media (max-width:720px){ .dir-grid{grid-template-columns:repeat(2, 1fr);} }
+  .dir-box{
+    border:1px solid var(--line); border-radius:10px; padding:8px; text-align:center;
+    cursor:pointer; transition:border-color .12s;
+  }
+  .dir-stage{position:relative; width:100%; aspect-ratio:1/1;}
+  .dir-box.selected{border-color:var(--accent); box-shadow:0 0 0 1px rgba(94,224,110,.35) inset;}
+  .dir-box .lbl{font-size:11px; color:var(--muted); margin-bottom:4px;}
+  .dir-box img{width:100%; height:100%; object-fit:contain; position:relative; z-index:2;}
+
+  .bases-row{
+    display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;
+  }
+  .base-item{
+    width:130px; border:1px solid var(--line); border-radius:10px; padding:8px; text-align:center;
+    background:var(--panel2);
+  }
+  .base-item img{width:100%; aspect-ratio:1/1; object-fit:contain;}
+  .base-item span{display:block; margin-top:4px; font-size:12px; color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Visor de Enemigos · Escarabajo Acorazado y Avispa Gigante</h1>
+      <div style="color:var(--muted);font-size:13px;">Revisa todas las animaciones (8 vistas), cuadro por cuadro, velocidad y pose de muerte.</div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-enemy="escarabajo">Escarabajo Acorazado</button>
+      <button class="tab" data-enemy="avispa">Avispa Gigante</button>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="anim-pills" id="animPills"></div>
+    <div class="player-bar">
+      <button class="btn" id="btnPlay">Pausar</button>
+      <button class="btn" id="btnPrev">◀ Cuadro</button>
+      <button class="btn" id="btnNext">Cuadro ▶</button>
+      <label class="ctl">Cuadro:
+        <input type="range" id="frameSlider" min="1" max="25" value="1">
+        <span id="frameLabel" style="min-width:44px;color:#fff;">01/25</span>
+      </label>
+      <label class="ctl">FPS:
+        <input type="range" id="fpsSlider" min="4" max="30" value="15">
+        <span id="fpsLabel" style="min-width:24px;color:#fff;">15</span>
+      </label>
+      <label class="ctl">Fondo:
+        <select id="bgSelect">
+          <option value="bg-forest">Bosque</option>
+          <option value="bg-checker">Cuadrícula</option>
+          <option value="bg-dark">Oscuro</option>
+        </select>
+      </label>
+      <label class="ctl">Zoom:
+        <input type="range" id="zoomSlider" min="45" max="100" value="100">
+        <span id="zoomLabel" style="min-width:36px;color:#fff;">100%</span>
+      </label>
+    </div>
+    <div class="player-bar" id="fxControls" style="margin-top:10px;display:none;border-top:1px solid var(--line);padding-top:10px;">
+      <span style="color:var(--gold);font-weight:700;font-size:13px;">FX Tenazas:</span>
+      <label class="ctl">Inicio:
+        <input type="range" id="fxStartSlider" min="0" max="85" value="21">
+        <span id="fxStartLabel" style="min-width:68px;color:#fff;">21% (c06)</span>
+      </label>
+      <label class="ctl">Apretones:
+        <input type="range" id="fxSnapsSlider" min="1" max="6" value="4">
+        <span id="fxSnapsLabel" style="min-width:16px;color:#fff;">4</span>
+      </label>
+      <label class="ctl">Velocidad:
+        <input type="range" id="fxSpeedSlider" min="5" max="30" value="20">
+        <span id="fxSpeedLabel" style="min-width:34px;color:#fff;">2.0x</span>
+      </label>
+      <span id="fxDirTag" style="color:var(--accent);font-weight:700;font-size:12px;">Vista: frente</span>
+      <label class="ctl">X:
+        <input type="range" id="fxXSlider" min="5" max="95" value="50">
+        <span id="fxXLabel" style="min-width:34px;color:#fff;">50%</span>
+      </label>
+      <label class="ctl">Y:
+        <input type="range" id="fxYSlider" min="5" max="95" value="72">
+        <span id="fxYLabel" style="min-width:34px;color:#fff;">72%</span>
+      </label>
+      <label class="ctl">Rotar:
+        <input type="range" id="fxRotSlider" min="-180" max="180" value="0">
+        <span id="fxRotLabel" style="min-width:38px;color:#fff;">0°</span>
+      </label>
+      <label class="ctl">Escala:
+        <input type="range" id="fxScaleSlider" min="4" max="20" value="10">
+        <span id="fxScaleLabel" style="min-width:34px;color:#fff;">1.0x</span>
+      </label>
+      <button class="btn" id="btnCopyFx" style="padding:5px 10px;font-size:12px;">Copiar ajuste</button>
+    </div>
+    <div class="player-bar" id="picaduraControls" style="margin-top:10px;display:none;border-top:1px solid var(--line);padding-top:10px;">
+      <span style="color:#7bff5c;font-weight:700;font-size:13px;">FX Aguijón (Picadura):</span>
+      <label class="ctl"><input type="checkbox" id="picaduraToggle" checked> Mostrar</label>
+      <label class="ctl"><input type="checkbox" id="picaduraAlways"> Fijo (ajustar)</label>
+      <label class="ctl">Inicio:
+        <input type="range" id="picaduraStartSlider" min="0" max="80" value="32">
+        <span id="picaduraStartLabel" style="min-width:68px;color:#fff;">32% (c09)</span>
+      </label>
+      <label class="ctl">Rapidez:
+        <input type="range" id="picaduraSpeedSlider" min="5" max="30" value="30">
+        <span id="picaduraScaleSpeedWrap" style="display:none"></span>
+        <span id="picaduraSpeedLabel" style="min-width:34px;color:#fff;">3.0x</span>
+      </label>
+      <span id="picaduraDirTag" style="color:var(--accent);font-weight:700;font-size:12px;">Vista: frente</span>
+      <label class="ctl">X:
+        <input type="range" id="picaduraXSlider" min="5" max="95" value="50">
+        <span id="picaduraXLabel" style="min-width:34px;color:#fff;">50%</span>
+      </label>
+      <label class="ctl">Y:
+        <input type="range" id="picaduraYSlider" min="5" max="95" value="68">
+        <span id="picaduraYLabel" style="min-width:34px;color:#fff;">68%</span>
+      </label>
+      <label class="ctl">Rotar:
+        <input type="range" id="picaduraRotSlider" min="-180" max="180" value="90">
+        <span id="picaduraRotLabel" style="min-width:38px;color:#fff;">90°</span>
+      </label>
+      <label class="ctl">Escala:
+        <input type="range" id="picaduraScaleSlider" min="4" max="20" value="10">
+        <span id="picaduraScaleLabel" style="min-width:34px;color:#fff;">1.0x</span>
+      </label>
+      <button class="btn" id="btnCopyPicadura" style="padding:5px 10px;font-size:12px;">Copiar ajuste</button>
+    </div>
+    <div class="player-bar" id="rafagaControls" style="margin-top:10px;display:none;border-top:1px solid var(--line);padding-top:10px;">
+      <span style="color:#a8ff78;font-weight:700;font-size:13px;">FX Cuchillas (Ráfaga):</span>
+      <label class="ctl"><input type="checkbox" id="rafagaToggle" checked> Mostrar</label>
+      <label class="ctl"><input type="checkbox" id="rafagaAlways"> Fijo (ajustar)</label>
+      <label class="ctl">Inicio:
+        <input type="range" id="rafagaStartSlider" min="0" max="80" value="14">
+        <span id="rafagaStartLabel" style="min-width:68px;color:#fff;">14% (c04)</span>
+      </label>
+      <label class="ctl">Rapidez:
+        <input type="range" id="rafagaSpeedSlider" min="5" max="30" value="20">
+        <span id="rafagaSpeedLabel" style="min-width:34px;color:#fff;">2.0x</span>
+      </label>
+      <label class="ctl">Oleadas:
+        <input type="range" id="rafagaWavesSlider" min="1" max="4" value="2">
+        <span id="rafagaWavesLabel" style="min-width:16px;color:#fff;">2</span>
+      </label>
+      <label class="ctl">Expansión:
+        <input type="range" id="rafagaExpandSlider" min="5" max="30" value="15">
+        <span id="rafagaExpandLabel" style="min-width:34px;color:#fff;">1.5x</span>
+      </label>
+      <span id="rafagaDirTag" style="color:var(--accent);font-weight:700;font-size:12px;">Vista: frente</span>
+      <label class="ctl">X:
+        <input type="range" id="rafagaXSlider" min="5" max="95" value="50">
+        <span id="rafagaXLabel" style="min-width:34px;color:#fff;">50%</span>
+      </label>
+      <label class="ctl">Y:
+        <input type="range" id="rafagaYSlider" min="5" max="95" value="54">
+        <span id="rafagaYLabel" style="min-width:34px;color:#fff;">54%</span>
+      </label>
+      <label class="ctl">Rotar:
+        <input type="range" id="rafagaRotSlider" min="-180" max="180" value="90">
+        <span id="rafagaRotLabel" style="min-width:38px;color:#fff;">90°</span>
+      </label>
+      <label class="ctl">Escala:
+        <input type="range" id="rafagaScaleSlider" min="4" max="20" value="10">
+        <span id="rafagaScaleLabel" style="min-width:34px;color:#fff;">1.0x</span>
+      </label>
+      <button class="btn" id="btnCopyRafaga" style="padding:5px 10px;font-size:12px;">Copiar ajuste</button>
+    </div>
+    <div class="player-bar" id="chorroControls" style="margin-top:10px;display:none;border-top:1px solid var(--line);padding-top:10px;">
+      <span style="color:#6bff3f;font-weight:700;font-size:13px;">FX Chorro (Veneno):</span>
+      <label class="ctl"><input type="checkbox" id="chorroToggle" checked> Mostrar</label>
+      <label class="ctl"><input type="checkbox" id="chorroAlways"> Fijo (ajustar)</label>
+      <label class="ctl">Inicio:
+        <input type="range" id="chorroStartSlider" min="0" max="80" value="34">
+        <span id="chorroStartLabel" style="min-width:68px;color:#fff;">34% (c09)</span>
+      </label>
+      <label class="ctl">Rapidez:
+        <input type="range" id="chorroSpeedSlider" min="5" max="30" value="11">
+        <span id="chorroSpeedLabel" style="min-width:34px;color:#fff;">1.1x</span>
+      </label>
+      <label class="ctl">Alcance:
+        <input type="range" id="chorroReachSlider" min="6" max="24" value="20">
+        <span id="chorroReachLabel" style="min-width:34px;color:#fff;">2.0x</span>
+      </label>
+      <span id="chorroDirTag" style="color:var(--accent);font-weight:700;font-size:12px;">Vista: frente</span>
+      <label class="ctl">X:
+        <input type="range" id="chorroXSlider" min="5" max="95" value="50">
+        <span id="chorroXLabel" style="min-width:34px;color:#fff;">50%</span>
+      </label>
+      <label class="ctl">Y:
+        <input type="range" id="chorroYSlider" min="5" max="95" value="66">
+        <span id="chorroYLabel" style="min-width:34px;color:#fff;">66%</span>
+      </label>
+      <label class="ctl">Rotar:
+        <input type="range" id="chorroRotSlider" min="-180" max="180" value="90">
+        <span id="chorroRotLabel" style="min-width:38px;color:#fff;">90°</span>
+      </label>
+      <label class="ctl">Escala:
+        <input type="range" id="chorroScaleSlider" min="4" max="20" value="10">
+        <span id="chorroScaleLabel" style="min-width:34px;color:#fff;">1.0x</span>
+      </label>
+      <button class="btn" id="btnCopyChorro" style="padding:5px 10px;font-size:12px;">Copiar ajuste</button>
+    </div>
+    <div class="player-bar" id="alasControls" style="margin-top:10px;display:none;border-top:1px solid var(--line);padding-top:10px;">
+      <span style="color:#b8ff8a;font-weight:700;font-size:13px;">FX Alas (Carga):</span>
+      <label class="ctl">Inicio:
+        <input type="range" id="alasStartSlider" min="0" max="85" value="20">
+        <span id="alasStartLabel" style="min-width:68px;color:#fff;">20% (c06)</span>
+      </label>
+      <label class="ctl">Aleteos:
+        <input type="range" id="alasFlapsSlider" min="2" max="16" value="7">
+        <span id="alasFlapsLabel" style="min-width:20px;color:#fff;">7</span>
+      </label>
+      <label class="ctl">Velocidad:
+        <input type="range" id="alasSpeedSlider" min="5" max="30" value="12">
+        <span id="alasSpeedLabel" style="min-width:34px;color:#fff;">1.2x</span>
+      </label>
+      <label class="ctl">Opacidad:
+        <input type="range" id="alasAlphaSlider" min="20" max="100" value="100">
+        <span id="alasAlphaLabel" style="min-width:36px;color:#fff;">100%</span>
+      </label>
+      <span id="alasDirTag" style="color:var(--accent);font-weight:700;font-size:12px;">Vista: frente</span>
+      <label class="ctl">X:
+        <input type="range" id="alasXSlider" min="5" max="95" value="50">
+        <span id="alasXLabel" style="min-width:34px;color:#fff;">50%</span>
+      </label>
+      <label class="ctl">Y:
+        <input type="range" id="alasYSlider" min="5" max="95" value="44">
+        <span id="alasYLabel" style="min-width:34px;color:#fff;">44%</span>
+      </label>
+      <label class="ctl">Rotar:
+        <input type="range" id="alasRotSlider" min="-180" max="180" value="0">
+        <span id="alasRotLabel" style="min-width:38px;color:#fff;">0°</span>
+      </label>
+      <label class="ctl">Escala:
+        <input type="range" id="alasScaleSlider" min="4" max="20" value="10">
+        <span id="alasScaleLabel" style="min-width:34px;color:#fff;">1.0x</span>
+      </label>
+      <button class="btn" id="btnCopyAlas" style="padding:5px 10px;font-size:12px;">Copiar ajuste</button>
+    </div>
+    <div class="player-bar" id="defensaControls" style="margin-top:10px;display:none;border-top:1px solid var(--line);padding-top:10px;">
+      <span style="color:var(--gold);font-weight:700;font-size:13px;">Bolita 360°:</span>
+      <button class="btn" id="btnSpinBall" style="padding:5px 11px;font-size:12px;">Girar 360°: ON</button>
+      <button class="btn" id="btnHitBall" style="padding:5px 11px;font-size:12px;border-color:var(--accent);color:var(--accent);">¡Pegarle a la bolita!</button>
+      <label class="ctl">Paso cada (cuadros):
+        <input type="range" id="spinStepSlider" min="1" max="5" value="2">
+        <span id="spinStepLabel" style="min-width:20px;color:#fff;">2</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <h2 id="mainTitle">Vista principal · frente</h2>
+      <div class="stage bg-forest" id="mainStage">
+        <img id="mainImg" alt="">
+        <canvas id="fxCanvas" width="332" height="332" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;"></canvas>
+      </div>
+      <div class="hud-info">
+        <span id="infoEnemy"></span>
+        <span id="infoAnim"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Las 8 direcciones simultáneas (clic para ampliar)</h2>
+      <div class="dir-grid" id="dirGrid"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h2>Vistas base estáticas</h2>
+    <div class="bases-row" id="basesRow"></div>
+  </div>
+</div>
+
+<script>
+const ENEMIES = {
+  escarabajo: {
+    title: "Escarabajo Acorazado (1.25 m · Tierra)",
+    basePath: "../assets/sprites/escarabajo/acorazado",
+    defaultFps: 15,
+    anims: [
+      { id: "quieto", label: "Quieto" },
+      { id: "caminar", label: "Caminar" },
+      { id: "correr", label: "Correr" },
+      { id: "carga", label: "Carga (aviso)" },
+      { id: "cornada", label: "Cornada" },
+      { id: "tenazas", label: "Tenazas (ataque regular)" },
+      { id: "pisoton", label: "Pisotón" },
+      { id: "defensa", label: "Shell Defense" },
+      { id: "defensa_rodar", label: "Bolita rodando (vertical)" },
+      { id: "herido", label: "Herido" },
+      { id: "muerte", label: "Muerte (patas arriba)" },
+    ],
+  },
+  avispa: {
+    title: "Avispa Gigante (0.90 m · Viento · Voladora)",
+    basePath: "../assets/sprites/avispa/gigante",
+    defaultFps: 20,
+    anims: [
+      { id: "quieto", label: "Quieto (vuelo)" },
+      { id: "caminar", label: "Caminar (vuelo)" },
+      { id: "correr", label: "Correr (vuelo rápido)" },
+      { id: "quieto_suelo", label: "Quieto (suelo)" },
+      { id: "picadura", label: "Picadura (Hit & Run)" },
+      { id: "mordida", label: "Mordida venenosa" },
+      { id: "rafaga", label: "Ráfaga de alas" },
+      { id: "chorro", label: "Chorro de veneno" },
+      { id: "herido", label: "Herido" },
+      { id: "herido_suelo", label: "Herido (suelo)" },
+      { id: "muerte", label: "Muerte (patas arriba)" },
+    ],
+  }
+};
+
+const DIRS = [
+  "frente", "frente_derecha", "derecha", "espalda_derecha",
+  "espalda", "espalda_izquierda", "izquierda", "frente_izquierda"
+];
+const BASES = ["frente", "derecha", "izquierda", "espalda", "tres_cuartos"];
+
+let state = {
+  enemy: "escarabajo",
+  anim: "quieto",
+  dir: "frente",
+  frame: 1,
+  fps: 15,
+  zoom: 100,
+  playing: true,
+  bg: "bg-forest",
+  fxStartPct: 21,
+  fxSnaps: 4,
+  fxSpeed: 2.0,
+  alasStartPct: 20,
+  alasFlaps: 7,
+  alasSpeed: 1.2,
+  alasAlpha: 100,
+  spinBall: true,
+  spinStep: 2,
+};
+
+const alasPosByDir = {
+  frente: { x: 50, y: 42, rot: 0, esc: 1.9 },
+  frente_derecha: { x: 46, y: 44, rot: -19, esc: 1.7 },
+  derecha: { x: 44, y: 46, rot: -44, esc: 1.6 },
+  espalda_derecha: { x: 48, y: 48, rot: -159, esc: 1.7 },
+  espalda: { x: 50, y: 48, rot: -180, esc: 1.8 },
+  espalda_izquierda: { x: 52, y: 48, rot: 153, esc: 1.7 },
+  izquierda: { x: 56, y: 46, rot: 67, esc: 1.6 },
+  frente_izquierda: { x: 54, y: 44, rot: 26, esc: 1.7 },
+};
+
+const fxPosByDir = {
+  frente: { x: 51, y: 76, rot: -1, esc: 1.2 },
+  frente_derecha: { x: 71, y: 65, rot: -30, esc: 1.0 },
+  derecha: { x: 78, y: 56, rot: -68, esc: 0.9 },
+  espalda_derecha: { x: 74, y: 36, rot: -129, esc: 0.8 },
+  espalda: { x: 50, y: 25, rot: 180, esc: 0.8 },
+  espalda_izquierda: { x: 29, y: 35, rot: 125, esc: 0.8 },
+  izquierda: { x: 30, y: 59, rot: 65, esc: 0.9 },
+  frente_izquierda: { x: 34, y: 65, rot: 25, esc: 1.0 },
+};
+
+const animPills = document.getElementById("animPills");
+const dirGrid = document.getElementById("dirGrid");
+const basesRow = document.getElementById("basesRow");
+const mainImg = document.getElementById("mainImg");
+const mainStage = document.getElementById("mainStage");
+const mainTitle = document.getElementById("mainTitle");
+const frameSlider = document.getElementById("frameSlider");
+const frameLabel = document.getElementById("frameLabel");
+const fpsSlider = document.getElementById("fpsSlider");
+const fpsLabel = document.getElementById("fpsLabel");
+const btnPlay = document.getElementById("btnPlay");
+const infoEnemy = document.getElementById("infoEnemy");
+const infoAnim = document.getElementById("infoAnim");
+
+const dirImgs = {};
+let dirCanvases = {};
+
+function frameUrl(enemyKey, animId, dir, frameNum) {
+  const cfg = ENEMIES[enemyKey];
+  const f = String(frameNum).padStart(2, "0");
+  return `${cfg.basePath}/${animId}_${dir}/${f}.png`;
+}
+
+function buildEnemyUI() {
+  const cfg = ENEMIES[state.enemy];
+  if (!cfg.anims.some(a => a.id === state.anim)) {
+    state.anim = cfg.anims[0].id;
+  }
+  state.fps = cfg.defaultFps;
+  fpsSlider.value = state.fps;
+  fpsLabel.textContent = state.fps;
+
+  // Pills
+  animPills.innerHTML = "";
+  cfg.anims.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "pill" + (a.id === state.anim ? " active" : "");
+    b.textContent = a.label;
+    b.onclick = () => {
+      state.anim = a.id;
+      state.frame = 1;
+      state.zoom = (state.enemy === "escarabajo" && a.id === "carga") ? 68 : ((state.enemy === "escarabajo" && a.id === "defensa") ? 88 : 100);
+      const zs = document.getElementById("zoomSlider");
+      const zl = document.getElementById("zoomLabel");
+      if (zs) zs.value = state.zoom;
+      if (zl) zl.textContent = `${state.zoom}%`;
+      buildPillsActive();
+      render();
+    };
+    b.dataset.anim = a.id;
+    animPills.appendChild(b);
+  });
+
+  // Dir grid
+  dirGrid.innerHTML = "";
+  dirCanvases = {};
+  DIRS.forEach(d => {
+    const box = document.createElement("div");
+    box.className = "dir-box " + state.bg + (d === state.dir ? " selected" : "");
+    box.onclick = () => {
+      state.dir = d;
+      document.querySelectorAll(".dir-box").forEach(el => el.classList.remove("selected"));
+      box.classList.add("selected");
+      render();
+    };
+    const lbl = document.createElement("div");
+    lbl.className = "lbl";
+    lbl.textContent = d;
+    const stage = document.createElement("div");
+    stage.className = "dir-stage";
+    const im = document.createElement("img");
+    dirImgs[d] = im;
+    const cv = document.createElement("canvas");
+    cv.width = 166;
+    cv.height = 166;
+    cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;";
+    dirCanvases[d] = cv;
+    stage.appendChild(im);
+    stage.appendChild(cv);
+    box.appendChild(lbl);
+    box.appendChild(stage);
+    dirGrid.appendChild(box);
+  });
+
+  // Bases
+  basesRow.innerHTML = "";
+  BASES.forEach(b => {
+    const div = document.createElement("div");
+    div.className = "base-item";
+    const im = document.createElement("img");
+    im.src = `${cfg.basePath}/${b}.png`;
+    const sp = document.createElement("span");
+    sp.textContent = b;
+    div.appendChild(im);
+    div.appendChild(sp);
+    basesRow.appendChild(div);
+  });
+
+  render();
+}
+
+function buildPillsActive() {
+  document.querySelectorAll(".pill").forEach(el => {
+    el.classList.toggle("active", el.dataset.anim === state.anim);
+  });
+}
+
+function render() {
+  const cfg = ENEMIES[state.enemy];
+  const fStr = String(state.frame).padStart(2, "0");
+  frameSlider.value = state.frame;
+  frameLabel.textContent = `${fStr}/25`;
+  mainTitle.textContent = `Vista principal · ${state.dir}`;
+  infoEnemy.textContent = cfg.title;
+  infoAnim.textContent = `${state.anim} · cuadro ${fStr}`;
+  const fxBar = document.getElementById("fxControls");
+  if (fxBar) {
+    fxBar.style.display = (state.enemy === "escarabajo" && state.anim === "tenazas") ? "flex" : "none";
+  }
+  const alasBar = document.getElementById("alasControls");
+  if (alasBar) {
+    alasBar.style.display = (state.enemy === "escarabajo" && state.anim === "carga") ? "flex" : "none";
+  }
+  const picBar = document.getElementById("picaduraControls");
+  if (picBar) {
+    picBar.style.display = (state.enemy === "avispa" && state.anim === "picadura") ? "flex" : "none";
+  }
+  const rafBar = document.getElementById("rafagaControls");
+  if (rafBar) {
+    rafBar.style.display = (state.enemy === "avispa" && state.anim === "rafaga") ? "flex" : "none";
+  }
+  const choBar = document.getElementById("chorroControls");
+  if (choBar) {
+    choBar.style.display = (state.enemy === "avispa" && state.anim === "chorro") ? "flex" : "none";
+  }
+  const defBar = document.getElementById("defensaControls");
+  if (defBar) {
+    defBar.style.display = (state.enemy === "escarabajo" && state.anim === "defensa") ? "flex" : "none";
+  }
+  syncFxSliders();
+  syncAlasSliders();
+  syncPicaduraSliders();
+  syncRafagaSliders();
+  syncChorroSliders();
+  const zScale = (state.zoom || 100) / 100.0;
+  let animMostrar = state.anim;
+  let sx = 1.0, sy = 1.0, dyMain = 0.0;
+  if (state.enemy === "escarabajo" && state.anim === "defensa") {
+    const f = state.frame;
+    if (f <= 2) {
+      animMostrar = "quieto";
+    } else if (f === 3) {
+      dyMain = -24; sx = 0.86; sy = 1.15;
+    } else if (f === 4) {
+      dyMain = 2; sx = 1.18; sy = 0.76;
+    } else if (f === 5) {
+      dyMain = 0; sx = 0.96; sy = 1.04;
+    } else if (f === 22) {
+      dyMain = -14; sx = 0.94; sy = 1.08;
+    } else if (f >= 23) {
+      animMostrar = "quieto";
+      if (f === 23) { dyMain = 1; sx = 1.10; sy = 0.88; }
+    }
+  }
+  mainImg.style.transform = `translateY(${dyMain * zScale}px) scale(${zScale * sx}, ${zScale * sy})`;
+  mainImg.src = frameUrl(state.enemy, animMostrar, state.dir, state.frame);
+  const mainFx = document.getElementById("fxCanvas");
+  if (mainFx) mainFx.style.transform = "none";
+  renderFx();
+  DIRS.forEach(d => {
+    if (dirImgs[d]) {
+      dirImgs[d].style.transform = `translateY(${dyMain * 0.45 * zScale}px) scale(${zScale * sx}, ${zScale * sy})`;
+      dirImgs[d].src = frameUrl(state.enemy, animMostrar, d, state.frame);
+    }
+    if (dirCanvases[d]) {
+      dirCanvases[d].style.transform = "none";
+    }
+  });
+}
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    state.enemy = tab.dataset.enemy;
+    state.frame = 1;
+    state.zoom = (state.enemy === "avispa") ? 72 : 100;
+    const zoomSlider = document.getElementById("zoomSlider");
+    const zoomLabel = document.getElementById("zoomLabel");
+    if (zoomSlider) zoomSlider.value = state.zoom;
+    if (zoomLabel) zoomLabel.textContent = `${state.zoom}%`;
+if (zoomSlider) {
+  zoomSlider.oninput = () => {
+    state.zoom = Number(zoomSlider.value);
+    if (zoomLabel) zoomLabel.textContent = `${state.zoom}%`;
+    render();
+  };
+}
+
+const btnSpinBall = document.getElementById("btnSpinBall");
+const btnHitBall = document.getElementById("btnHitBall");
+const spinStepSlider = document.getElementById("spinStepSlider");
+const spinStepLabel = document.getElementById("spinStepLabel");
+function hitBallInViewer() {
+  if (state.enemy !== "escarabajo" || state.anim !== "defensa") return;
+  if (state.frame < 6 || state.frame > 21) state.frame = 10;
+  spinHitVel = Math.min(26.0, Math.max(16.0, spinHitVel + 16.0));
+}
+if (btnSpinBall) {
+  btnSpinBall.onclick = () => {
+    state.spinBall = !state.spinBall;
+    btnSpinBall.textContent = `Girar 360°: ${state.spinBall ? "ON" : "OFF"}`;
+  };
+}
+if (btnHitBall) {
+  btnHitBall.onclick = hitBallInViewer;
+}
+mainStage.addEventListener("click", () => {
+  if (state.enemy === "escarabajo" && state.anim === "defensa") hitBallInViewer();
+});
+if (spinStepSlider) {
+  spinStepSlider.oninput = () => {
+    state.spinStep = Number(spinStepSlider.value);
+    if (spinStepLabel) spinStepLabel.textContent = String(state.spinStep);
+  };
+}
+
+buildEnemyUI();
+  };
+});
+
+function syncFxSliders() {
+  const cfg = fxPosByDir[state.dir] || { x: 50, y: 72, rot: 0, esc: 1.0 };
+  const tag = document.getElementById("fxDirTag");
+  const sx = document.getElementById("fxXSlider");
+  const sy = document.getElementById("fxYSlider");
+  const sr = document.getElementById("fxRotSlider");
+  const ss = document.getElementById("fxScaleSlider");
+  if (tag) tag.textContent = `Vista: ${state.dir}`;
+  if (sx) { sx.value = cfg.x; document.getElementById("fxXLabel").textContent = `${cfg.x}%`; }
+  if (sy) { sy.value = cfg.y; document.getElementById("fxYLabel").textContent = `${cfg.y}%`; }
+  if (sr) { sr.value = cfg.rot; document.getElementById("fxRotLabel").textContent = `${cfg.rot}°`; }
+  if (ss) { ss.value = Math.round(cfg.esc * 10); document.getElementById("fxScaleLabel").textContent = `${cfg.esc.toFixed(1)}x`; }
+}
+
+function drawTenazasOnCanvas(canvas, dir) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (state.enemy !== "escarabajo" || state.anim !== "tenazas") return;
+
+  const dCfg = fxPosByDir[dir] || { x: 50, y: 72, rot: 0, esc: 1.0 };
+  const startT = state.fxStartPct / 100.0;
+  const t = (state.frame - 1) / 24.0;
+  if (t < startT) return;
+  const span = Math.max(0.05, 1.0 - startT);
+  const v = (t - startT) / span;
+  const vScaled = v * state.fxSpeed;
+  if (vScaled > 1.0) return;
+  const u = (vScaled * state.fxSnaps) % 1.0;
+  let apertura = 0.0;
+  if (u < 0.45) apertura = Math.sin((u / 0.45) * Math.PI * 0.5);
+  else if (u < 0.78) apertura = 1.0 + (-0.18 - 1.0) * ((u - 0.45) / 0.33);
+  else apertura = -0.18 + (0.12 - (-0.18)) * ((u - 0.78) / 0.22);
+
+  const zScale = (state.zoom || 100) / 100.0;
+  const sc = (W / 332.0) * (dCfg.esc || 1.0) * zScale;
+  const apClamped = Math.max(-0.18, Math.min(1.0, apertura));
+  const sep = (7 + (32 - 7) * ((apClamped + 0.18) / 1.18)) * sc;
+  const ang = ((-14 + (26 - (-14)) * ((apClamped + 0.18) / 1.18)) * Math.PI) / 180;
+  const snapFlash = (u >= 0.68 && u <= 0.86) ? 1.0 : 0.0;
+  const alpha = vScaled < 0.08 ? vScaled / 0.08 : (vScaled > 0.90 ? (1.0 - vScaled) / 0.10 : 1.0);
+
+  const cx = (0.5 + ((dCfg.x / 100.0) - 0.5) * zScale) * W;
+  const cy = (0.5 + ((dCfg.y / 100.0) - 0.5) * zScale) * H;
+  const rotRad = ((dCfg.rot || 0) * Math.PI) / 180.0;
+
+  function drawCrescent(side) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotRad);
+    ctx.translate(side * sep, 0);
+    ctx.rotate(-side * ang);
+    ctx.scale(side === 1 ? -sc : sc, sc);
+    ctx.globalAlpha = Math.max(0.15, Math.min(1, alpha));
+    ctx.shadowColor = snapFlash ? "#c8ff70" : "#34d928";
+    ctx.shadowBlur = (snapFlash ? 20 : 12) * sc;
+
+    // Tenaza afilada que termina en punta arriba/abajo y con 3 dientes en medio
+    ctx.beginPath();
+    ctx.moveTo(12, -32);
+    ctx.quadraticCurveTo(-24, -14, -24, 0);
+    ctx.quadraticCurveTo(-24, 14, 12, 32);
+    ctx.lineTo(1, 18);
+    ctx.lineTo(10, 12);
+    ctx.lineTo(-1, 6);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-1, -6);
+    ctx.lineTo(10, -12);
+    ctx.lineTo(1, -18);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(-22, -26, 12, 26);
+    grad.addColorStop(0, snapFlash ? "#eaff9c" : "#8cff4a");
+    grad.addColorStop(0.5, snapFlash ? "#ffffff" : "#b8ff6b");
+    grad.addColorStop(1, "#2ad424");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawCrescent(-1);
+  drawCrescent(1);
+}
+
+function syncAlasSliders() {
+  const cfg = alasPosByDir[state.dir] || { x: 50, y: 42, rot: 0, esc: 1.0 };
+  const tag = document.getElementById("alasDirTag");
+  const sx = document.getElementById("alasXSlider");
+  const sy = document.getElementById("alasYSlider");
+  const sr = document.getElementById("alasRotSlider");
+  const ss = document.getElementById("alasScaleSlider");
+  if (tag) tag.textContent = `Vista: ${state.dir}`;
+  if (sx) { sx.value = cfg.x; document.getElementById("alasXLabel").textContent = `${cfg.x}%`; }
+  if (sy) { sy.value = cfg.y; document.getElementById("alasYLabel").textContent = `${cfg.y}%`; }
+  if (sr) { sr.value = cfg.rot; document.getElementById("alasRotLabel").textContent = `${cfg.rot}°`; }
+  if (ss) { ss.value = Math.round(cfg.esc * 10); document.getElementById("alasScaleLabel").textContent = `${cfg.esc.toFixed(1)}x`; }
+}
+
+function drawAlasOnCanvas(canvas, dir) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (state.enemy !== "escarabajo" || state.anim !== "carga") return;
+
+  const dCfg = alasPosByDir[dir] || { x: 50, y: 42, rot: 0, esc: 1.0 };
+  const startT = state.alasStartPct / 100.0;
+  const t = (state.frame - 1) / 24.0;
+  if (t < startT) return;
+  const span = Math.max(0.05, 1.0 - startT);
+  const v = (t - startT) / span;
+  const vScaled = v * state.alasSpeed;
+  const flap = Math.sin(vScaled * state.alasFlaps * Math.PI * 2.0);
+  const flap2 = Math.cos(vScaled * state.alasFlaps * Math.PI * 2.0);
+
+  const zScale = (state.zoom || 100) / 100.0;
+  const sc = (W / 332.0) * (dCfg.esc || 1.0) * zScale;
+  const cx = (0.5 + ((dCfg.x / 100.0) - 0.5) * zScale) * W;
+  const cy = (0.5 + ((dCfg.y / 100.0) - 0.5) * zScale) * H;
+  const rotRad = ((dCfg.rot || 0) * Math.PI) / 180.0;
+  const baseAlpha = (state.alasAlpha / 100.0) * (v < 0.08 ? v / 0.08 : 1.0);
+
+  function drawWingBlur(side, layer) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotRad);
+    const phase = layer === 0 ? flap : flap2;
+    const sweepDeg = (-22 + phase * 18) + (layer * 10);
+    ctx.translate(side * (24 + layer * 8) * sc, (-8 + phase * 6) * sc);
+    ctx.rotate((side * sweepDeg * Math.PI) / 180.0);
+    ctx.scale(side === 1 ? -sc : sc, sc);
+
+    const a = baseAlpha * (layer === 0 ? 0.85 : 0.45);
+    ctx.globalAlpha = Math.max(0.05, Math.min(1.0, a));
+    ctx.shadowColor = "#c8ff9e";
+    ctx.shadowBlur = 16 * sc;
+
+    // Estela de ala translúcida verde claro en movimiento
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-48, -36, -86, -14);
+    ctx.quadraticCurveTo(-76, 12, -32, 18);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, 0, -84, -10);
+    grad.addColorStop(0, "rgba(232, 255, 185, 0.95)");
+    grad.addColorStop(0.55, "rgba(170, 255, 120, 0.55)");
+    grad.addColorStop(1, "rgba(130, 245, 100, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Líneas rápidas de velocidad del aleteo
+    ctx.strokeStyle = "rgba(235, 255, 200, 0.7)";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(-36, -6, 36, Math.PI * 0.82, Math.PI * 1.24);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-44, -4, 44, Math.PI * 0.88, Math.PI * 1.20);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  drawWingBlur(-1, 0);
+  drawWingBlur(-1, 1);
+  drawWingBlur(1, 0);
+  drawWingBlur(1, 1);
+}
+
+const PICADURA_POS_BY_DIR = {
+  frente:            { x: 50, y: 68, rot:  90, esc: 1.4 },
+  frente_derecha:    { x: 36, y: 69, rot:  35, esc: 1.4 },
+  derecha:           { x: 35, y: 67, rot:  24, esc: 1.4 },
+  espalda_derecha:   { x: 43, y: 74, rot:  18, esc: 1.3 },
+  espalda:           { x: 51, y: 64, rot:  91, esc: 1.2 },
+  espalda_izquierda: { x: 59, y: 73, rot: 148, esc: 1.3 },
+  izquierda:         { x: 61, y: 67, rot: 142, esc: 1.4 },
+  frente_izquierda:  { x: 69, y: 64, rot: 145, esc: 1.4 },
+};
+
+function syncPicaduraSliders() {
+  const cfg = PICADURA_POS_BY_DIR[state.dir] || { x: 50, y: 68, rot: 90, esc: 1.0 };
+  const tag = document.getElementById("picaduraDirTag");
+  const sx = document.getElementById("picaduraXSlider");
+  const sy = document.getElementById("picaduraYSlider");
+  const sr = document.getElementById("picaduraRotSlider");
+  const ss = document.getElementById("picaduraScaleSlider");
+  if (tag) tag.textContent = `Vista: ${state.dir}`;
+  if (sx) { sx.value = cfg.x; document.getElementById("picaduraXLabel").textContent = `${cfg.x}%`; }
+  if (sy) { sy.value = cfg.y; document.getElementById("picaduraYLabel").textContent = `${cfg.y}%`; }
+  if (sr) { sr.value = cfg.rot; document.getElementById("picaduraRotLabel").textContent = `${cfg.rot}°`; }
+  if (ss) { ss.value = Math.round(cfg.esc * 10); document.getElementById("picaduraScaleLabel").textContent = `${cfg.esc.toFixed(1)}x`; }
+}
+
+function drawPicaduraOnCanvas(canvas, dir) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (state.enemy !== "avispa" || state.anim !== "picadura") return;
+  const tog = document.getElementById("picaduraToggle");
+  if (tog && !tog.checked) return;
+
+  const alwaysEl = document.getElementById("picaduraAlways");
+  const startEl = document.getElementById("picaduraStartSlider");
+  const speedEl = document.getElementById("picaduraSpeedSlider");
+  const startT = (startEl ? Number(startEl.value) : 32) / 100.0;
+  const speed = (speedEl ? Number(speedEl.value) : 10) / 10.0;
+  const t = (state.frame - 1) / 24.0;
+  const dur = 0.44 / Math.max(0.25, speed);
+  let u = 0.45;
+  if (!(alwaysEl && alwaysEl.checked)) {
+    if (t < startT || t > startT + dur) return;
+    u = (t - startT) / dur;
+  }
+
+  const lunge = u < 0.35 ? Math.sin((u / 0.35) * Math.PI * 0.5) : 1.0 - (u - 0.35) / 0.65;
+  const alpha = (alwaysEl && alwaysEl.checked) ? 0.95 : (u < 0.15 ? u / 0.15 : (u > 0.72 ? (1.0 - u) / 0.28 : 1.0));
+  const cfg = PICADURA_POS_BY_DIR[dir] || { x: 50, y: 64, rot: 90, esc: 1.0 };
+
+  const zScale = (state.zoom || 100) / 100.0;
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(zScale, zScale);
+  ctx.translate(-W * 0.5, -H * 0.5);
+  ctx.translate((cfg.x / 100.0) * W, (cfg.y / 100.0) * H);
+  ctx.rotate((cfg.rot * Math.PI) / 180);
+  ctx.scale((W / 332) * cfg.esc, (H / 332) * cfg.esc);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.globalCompositeOperation = "lighter";
+
+  const reach = 26 + lunge * 58;
+  const grad = ctx.createLinearGradient(-8, 0, reach + 16, 0);
+  grad.addColorStop(0.0, "rgba(70, 255, 100, 0.15)");
+  grad.addColorStop(0.45, "rgba(120, 255, 90, 0.85)");
+  grad.addColorStop(1.0, "rgba(235, 255, 210, 0.98)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-6, -12 * (0.6 + 0.4 * lunge));
+  ctx.quadraticCurveTo(reach * 0.45, -7, reach + 14, 0);
+  ctx.quadraticCurveTo(reach * 0.45, 7, -6, 12 * (0.6 + 0.4 * lunge));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(220, 255, 200, 0.95)";
+  ctx.beginPath();
+  ctx.moveTo(2, -4);
+  ctx.lineTo(reach + 10, 0);
+  ctx.lineTo(2, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  const ringX = reach * 0.68;
+  const ringR = 10 + u * 20;
+  ctx.strokeStyle = `rgba(125, 255, 95, ${(1.0 - u) * 0.9})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(ringX, 0, ringR * 0.35, ringR, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(170, 255, 130, 0.85)";
+  ctx.lineWidth = 1.6;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(10, s * 10);
+    ctx.lineTo(reach * 0.88, s * 4);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(120, 255, 80, 0.9)";
+    ctx.beginPath();
+    ctx.arc(reach * (0.75 + u * 0.25), s * (7 + u * 11), 2.4 * (1 - u * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const RAFAGA_POS_BY_DIR = {
+  frente:            { x: 51, y: 43, rot:  90, esc: 1.4 },
+  frente_derecha:    { x: 52, y: 54, rot:  40, esc: 1.3 },
+  derecha:           { x: 54, y: 52, rot:   0, esc: 1.2 },
+  espalda_derecha:   { x: 64, y: 56, rot: -40, esc: 1.3 },
+  espalda:           { x: 50, y: 46, rot: -90, esc: 1.0 },
+  espalda_izquierda: { x: 35, y: 52, rot: -140, esc: 1.0 },
+  izquierda:         { x: 42, y: 55, rot: 180, esc: 1.0 },
+  frente_izquierda:  { x: 48, y: 54, rot: 140, esc: 1.0 },
+};
+
+function syncRafagaSliders() {
+  const cfg = RAFAGA_POS_BY_DIR[state.dir] || { x: 50, y: 54, rot: 90, esc: 1.0 };
+  const tag = document.getElementById("rafagaDirTag");
+  const sx = document.getElementById("rafagaXSlider");
+  const sy = document.getElementById("rafagaYSlider");
+  const sr = document.getElementById("rafagaRotSlider");
+  const ss = document.getElementById("rafagaScaleSlider");
+  if (tag) tag.textContent = `Vista: ${state.dir}`;
+  if (sx) { sx.value = cfg.x; document.getElementById("rafagaXLabel").textContent = `${cfg.x}%`; }
+  if (sy) { sy.value = cfg.y; document.getElementById("rafagaYLabel").textContent = `${cfg.y}%`; }
+  if (sr) { sr.value = cfg.rot; document.getElementById("rafagaRotLabel").textContent = `${cfg.rot}°`; }
+  if (ss) { ss.value = Math.round(cfg.esc * 10); document.getElementById("rafagaScaleLabel").textContent = `${cfg.esc.toFixed(1)}x`; }
+}
+
+function drawRafagaOnCanvas(canvas, dir) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (state.enemy !== "avispa" || state.anim !== "rafaga") return;
+  const tog = document.getElementById("rafagaToggle");
+  if (tog && !tog.checked) return;
+
+  const alwaysEl = document.getElementById("rafagaAlways");
+  const startEl = document.getElementById("rafagaStartSlider");
+  const speedEl = document.getElementById("rafagaSpeedSlider");
+  const wavesEl = document.getElementById("rafagaWavesSlider");
+  const expandEl = document.getElementById("rafagaExpandSlider");
+  const startT = (startEl ? Number(startEl.value) : 28) / 100.0;
+  const speed = (speedEl ? Number(speedEl.value) : 18) / 10.0;
+  const waves = wavesEl ? Number(wavesEl.value) : 3;
+  const expand = (expandEl ? Number(expandEl.value) : 15) / 10.0;
+  const t = (state.frame - 1) / 24.0;
+  const dur = 0.50 / Math.max(0.25, speed);
+  let u = 0.42;
+  if (!(alwaysEl && alwaysEl.checked)) {
+    const totalDur = dur * waves;
+    if (t < startT || t > startT + totalDur) return;
+    u = ((t - startT) % dur) / dur;
+  }
+
+  const alpha = (alwaysEl && alwaysEl.checked) ? 0.95 : (u < 0.15 ? u / 0.15 : (u > 0.70 ? (1.0 - u) / 0.30 : 1.0));
+  const cfg = RAFAGA_POS_BY_DIR[dir] || { x: 50, y: 54, rot: 90, esc: 1.0 };
+
+  const zScale = (state.zoom || 100) / 100.0;
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(zScale, zScale);
+  ctx.translate(-W * 0.5, -H * 0.5);
+  ctx.translate((cfg.x / 100.0) * W, (cfg.y / 100.0) * H);
+  ctx.rotate((cfg.rot * Math.PI) / 180);
+  ctx.scale((W / 332) * cfg.esc, (H / 332) * cfg.esc);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.globalCompositeOperation = "lighter";
+
+  // 5 crescent wind-blades fanning outward
+  const spread = 1.0 + u * (expand - 1.0) * 0.6;
+  const reachScale = expand;
+  const blades = [
+    { ang: -0.58 * spread, dist: (18 + u * 58 * reachScale), rad: 16 * (0.85 + u * 0.30 * expand * 0.6), w: 5.5, delay: 0.00 },
+    { ang: -0.26 * spread, dist: (24 + u * 66 * reachScale), rad: 20 * (0.85 + u * 0.30 * expand * 0.6), w: 7.0, delay: 0.04 },
+    { ang:  0.00,          dist: (28 + u * 72 * reachScale), rad: 23 * (0.85 + u * 0.30 * expand * 0.6), w: 8.0, delay: 0.00 },
+    { ang:  0.26 * spread, dist: (24 + u * 66 * reachScale), rad: 20 * (0.85 + u * 0.30 * expand * 0.6), w: 7.0, delay: 0.05 },
+    { ang:  0.58 * spread, dist: (18 + u * 58 * reachScale), rad: 16 * (0.85 + u * 0.30 * expand * 0.6), w: 5.5, delay: 0.02 },
+  ];
+
+  for (const b of blades) {
+    ctx.save();
+    ctx.rotate(b.ang);
+    const d = b.dist * (1.0 - b.delay * 0.4);
+    // Outer green crescent slash
+    ctx.fillStyle = "rgba(115, 255, 100, 0.82)";
+    ctx.beginPath();
+    ctx.arc(d - b.rad * 0.35, 0, b.rad, -0.95, 0.95, false);
+    ctx.arc(d - b.rad * 0.35 - b.w, 0, b.rad * 0.92, 0.92, -0.92, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Razor white-lime inner edge
+    ctx.fillStyle = "rgba(235, 255, 215, 0.96)";
+    ctx.beginPath();
+    ctx.arc(d - b.rad * 0.35 + 1.5, 0, b.rad * 0.96, -0.82, 0.82, false);
+    ctx.arc(d - b.rad * 0.35 - b.w * 0.45, 0, b.rad * 0.90, 0.78, -0.78, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Wind trail streak
+    ctx.strokeStyle = "rgba(155, 255, 130, 0.55)";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(d - b.rad * 1.15, 0);
+    ctx.lineTo(d - 8, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+const CHORRO_POS_BY_DIR = {
+  frente:            { x: 51, y: 61, rot:   90, esc: 2.0 },
+  frente_derecha:    { x: 75, y: 47, rot:   -9, esc: 2.0 },
+  derecha:           { x: 78, y: 37, rot:  -22, esc: 2.0 },
+  espalda_derecha:   { x: 71, y: 27, rot:  -41, esc: 2.0 },
+  espalda:           { x: 51, y: 23, rot:  -90, esc: 2.0 },
+  espalda_izquierda: { x: 32, y: 28, rot: -145, esc: 2.0 },
+  izquierda:         { x: 24, y: 39, rot: -143, esc: 2.0 },
+  frente_izquierda:  { x: 31, y: 49, rot: -172, esc: 2.0 },
+};
+
+function syncChorroSliders() {
+  const cfg = CHORRO_POS_BY_DIR[state.dir] || { x: 50, y: 66, rot: 90, esc: 1.0 };
+  const tag = document.getElementById("chorroDirTag");
+  const sx = document.getElementById("chorroXSlider");
+  const sy = document.getElementById("chorroYSlider");
+  const sr = document.getElementById("chorroRotSlider");
+  const ss = document.getElementById("chorroScaleSlider");
+  if (tag) tag.textContent = `Vista: ${state.dir}`;
+  if (sx) { sx.value = cfg.x; document.getElementById("chorroXLabel").textContent = `${cfg.x}%`; }
+  if (sy) { sy.value = cfg.y; document.getElementById("chorroYLabel").textContent = `${cfg.y}%`; }
+  if (sr) { sr.value = cfg.rot; document.getElementById("chorroRotLabel").textContent = `${cfg.rot}°`; }
+  if (ss) { ss.value = Math.round(cfg.esc * 10); document.getElementById("chorroScaleLabel").textContent = `${cfg.esc.toFixed(1)}x`; }
+}
+
+function drawChorroOnCanvas(canvas, dir) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (state.enemy !== "avispa" || state.anim !== "chorro") return;
+  const tog = document.getElementById("chorroToggle");
+  if (tog && !tog.checked) return;
+
+  const alwaysEl = document.getElementById("chorroAlways");
+  const startEl = document.getElementById("chorroStartSlider");
+  const speedEl = document.getElementById("chorroSpeedSlider");
+  const reachEl = document.getElementById("chorroReachSlider");
+  const startT = (startEl ? Number(startEl.value) : 32) / 100.0;
+  const speed = (speedEl ? Number(speedEl.value) : 18) / 10.0;
+  const reachMult = (reachEl ? Number(reachEl.value) : 14) / 10.0;
+  const t = (state.frame - 1) / 24.0;
+  const dur = 0.56 / Math.max(0.25, speed);
+  let u = 0.50;
+  if (!(alwaysEl && alwaysEl.checked)) {
+    if (t < startT || t > startT + dur) return;
+    u = (t - startT) / dur;
+  }
+
+  const ext = u < 0.35 ? Math.sin((u / 0.35) * Math.PI * 0.5) : 1.0;
+  const alpha = (alwaysEl && alwaysEl.checked) ? 0.95 : (u < 0.12 ? u / 0.12 : (u > 0.72 ? (1.0 - u) / 0.28 : 1.0));
+  const cfg = CHORRO_POS_BY_DIR[dir] || { x: 50, y: 66, rot: 90, esc: 1.0 };
+
+  const zScale = (state.zoom || 100) / 100.0;
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(zScale, zScale);
+  ctx.translate(-W * 0.5, -H * 0.5);
+  ctx.translate((cfg.x / 100.0) * W, (cfg.y / 100.0) * H);
+  ctx.rotate((cfg.rot * Math.PI) / 180);
+  ctx.scale((W / 332) * cfg.esc, (H / 332) * cfg.esc);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.globalCompositeOperation = "lighter";
+
+  const len = (24 + ext * 115) * reachMult;
+  const grad = ctx.createLinearGradient(0, 0, len, 0);
+  grad.addColorStop(0.0, "rgba(180, 255, 130, 0.95)");
+  grad.addColorStop(0.4, "rgba(95, 255, 55, 0.85)");
+  grad.addColorStop(1.0, "rgba(70, 255, 45, 0.15)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(0, -4.5);
+  ctx.lineTo(len, -8.5 * (0.6 + 0.4 * ext));
+  ctx.lineTo(len + 10, 0);
+  ctx.lineTo(len, 8.5 * (0.6 + 0.4 * ext));
+  ctx.lineTo(0, 4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bright core stream
+  ctx.fillStyle = "rgba(235, 255, 210, 0.92)";
+  ctx.fillRect(0, -2.2, len * 0.94, 4.4);
+
+  // Pressurized venom droplets / pulses traveling down the line
+  ctx.fillStyle = "rgba(155, 255, 95, 0.95)";
+  for (let i = 0; i < 6; i++) {
+    const p = ((u * 1.8 + i * 0.17) % 1.0) * len;
+    const offY = Math.sin(i * 2.1 + u * 8.0) * 5.5;
+    ctx.beginPath();
+    ctx.ellipse(p, offY, 4.5, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function renderFx() {
+  if (state.enemy === "escarabajo" && state.anim === "carga") {
+    drawAlasOnCanvas(document.getElementById("fxCanvas"), state.dir);
+    DIRS.forEach(d => drawAlasOnCanvas(dirCanvases[d], d));
+    return;
+  }
+  if (state.enemy === "avispa" && state.anim === "picadura") {
+    drawPicaduraOnCanvas(document.getElementById("fxCanvas"), state.dir);
+    DIRS.forEach(d => drawPicaduraOnCanvas(dirCanvases[d], d));
+    return;
+  }
+  if (state.enemy === "avispa" && state.anim === "rafaga") {
+    drawRafagaOnCanvas(document.getElementById("fxCanvas"), state.dir);
+    DIRS.forEach(d => drawRafagaOnCanvas(dirCanvases[d], d));
+    return;
+  }
+  if (state.enemy === "avispa" && state.anim === "chorro") {
+    drawChorroOnCanvas(document.getElementById("fxCanvas"), state.dir);
+    DIRS.forEach(d => drawChorroOnCanvas(dirCanvases[d], d));
+    return;
+  }
+  drawTenazasOnCanvas(document.getElementById("fxCanvas"), state.dir);
+  DIRS.forEach(d => drawTenazasOnCanvas(dirCanvases[d], d));
+}
+
+btnPlay.onclick = () => {
+  state.playing = !state.playing;
+  btnPlay.textContent = state.playing ? "Pausar" : "Reproducir";
+};
+document.getElementById("btnPrev").onclick = () => {
+  state.playing = false;
+  btnPlay.textContent = "Reproducir";
+  state.frame = state.frame <= 1 ? 25 : state.frame - 1;
+  render();
+};
+document.getElementById("btnNext").onclick = () => {
+  state.playing = false;
+  btnPlay.textContent = "Reproducir";
+  state.frame = state.frame >= 25 ? 1 : state.frame + 1;
+  render();
+};
+frameSlider.oninput = (e) => {
+  state.playing = false;
+  btnPlay.textContent = "Reproducir";
+  state.frame = Number(e.target.value);
+  render();
+};
+fpsSlider.oninput = (e) => {
+  state.fps = Number(e.target.value);
+  fpsLabel.textContent = state.fps;
+};
+document.getElementById("bgSelect").onchange = (e) => {
+  state.bg = e.target.value;
+  mainStage.className = "stage " + state.bg;
+  document.querySelectorAll(".dir-box").forEach(el => {
+    el.className = "dir-box " + state.bg + (el.querySelector(".lbl").textContent === state.dir ? " selected" : "");
+  });
+};
+
+let lastTs = 0;
+let lastLoopTs = 0;
+let spinTick = 0;
+let spinHitVel = 0;
+let spinHitAngle = 0;
+function loop(ts) {
+  const dt = lastLoopTs ? Math.min(0.05, (ts - lastLoopTs) / 1000) : 0;
+  lastLoopTs = ts;
+  if (state.enemy === "escarabajo" && state.anim === "defensa" && Math.abs(spinHitVel) > 0.1) {
+    spinHitAngle += spinHitVel * dt;
+    spinHitVel = Math.max(0, spinHitVel - 18.0 * dt);
+    const stepRad = (Math.PI * 2) / DIRS.length;
+    if (spinHitAngle >= stepRad) {
+      const steps = Math.floor(spinHitAngle / stepRad);
+      spinHitAngle -= steps * stepRad;
+      const idx = DIRS.indexOf(state.dir);
+      state.dir = DIRS[(idx + steps) % DIRS.length];
+      document.querySelectorAll(".dir-box").forEach(el => {
+        el.classList.toggle("selected", el.querySelector(".lbl").textContent === state.dir);
+      });
+      render();
+    }
+  }
+  if (state.playing) {
+    const interval = 1000 / Math.max(1, state.fps);
+    if (ts - lastTs >= interval) {
+      lastTs = ts;
+      state.frame = state.frame >= 25 ? 1 : state.frame + 1;
+      if (state.enemy === "escarabajo" && state.anim === "defensa" && state.spinBall && spinHitVel <= 0.1 && state.frame >= 6 && state.frame <= 21) {
+        spinTick++;
+        if (spinTick % Math.max(1, state.spinStep) === 0) {
+          const idx = DIRS.indexOf(state.dir);
+          state.dir = DIRS[(idx + 1) % DIRS.length];
+          document.querySelectorAll(".dir-box").forEach(el => {
+            el.classList.toggle("selected", el.querySelector(".lbl").textContent === state.dir);
+          });
+        }
+      }
+      render();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+const fxStartSlider = document.getElementById("fxStartSlider");
+const fxStartLabel = document.getElementById("fxStartLabel");
+const fxSnapsSlider = document.getElementById("fxSnapsSlider");
+const fxSnapsLabel = document.getElementById("fxSnapsLabel");
+const fxSpeedSlider = document.getElementById("fxSpeedSlider");
+const fxSpeedLabel = document.getElementById("fxSpeedLabel");
+const btnCopyFx = document.getElementById("btnCopyFx");
+
+if (fxStartSlider) {
+  fxStartSlider.oninput = () => {
+    state.fxStartPct = Number(fxStartSlider.value);
+    const f = Math.round((state.fxStartPct / 100) * 24) + 1;
+    fxStartLabel.textContent = `${state.fxStartPct}% (c${String(f).padStart(2, "0")})`;
+    renderFx();
+  };
+}
+if (fxSnapsSlider) {
+  fxSnapsSlider.oninput = () => {
+    state.fxSnaps = Number(fxSnapsSlider.value);
+    fxSnapsLabel.textContent = String(state.fxSnaps);
+    renderFx();
+  };
+}
+if (fxSpeedSlider) {
+  fxSpeedSlider.oninput = () => {
+    state.fxSpeed = Number(fxSpeedSlider.value) / 10.0;
+    fxSpeedLabel.textContent = `${state.fxSpeed.toFixed(1)}x`;
+    renderFx();
+  };
+}
+if (btnCopyFx) {
+  btnCopyFx.onclick = async () => {
+    const startFrame = Math.round((state.fxStartPct / 100) * 24) + 1;
+    const totalAnimS = 25 / state.fps;
+    const retrasoS = ((state.fxStartPct / 100) * totalAnimS).toFixed(2);
+    const durS = (((100 - state.fxStartPct) / 100) * totalAnimS / state.fxSpeed).toFixed(2);
+    const txt = JSON.stringify({
+      inicio_pct: state.fxStartPct,
+      cuadro_inicio: startFrame,
+      apretones: state.fxSnaps,
+      velocidad: state.fxSpeed,
+      fps: state.fps,
+      retraso_s: Number(retrasoS),
+      duracion_s: Number(durS),
+      vistas: fxPosByDir
+    }, null, 2);
+    try { await navigator.clipboard.writeText(txt); } catch (e) {}
+    btnCopyFx.textContent = "Copiado!";
+    setTimeout(() => { btnCopyFx.textContent = "Copiar ajuste"; }, 1200);
+  };
+}
+
+const fxXSlider = document.getElementById("fxXSlider");
+const fxYSlider = document.getElementById("fxYSlider");
+const fxRotSlider = document.getElementById("fxRotSlider");
+const fxScaleSlider = document.getElementById("fxScaleSlider");
+
+if (fxXSlider) {
+  fxXSlider.oninput = () => {
+    fxPosByDir[state.dir].x = Number(fxXSlider.value);
+    syncFxSliders();
+    renderFx();
+  };
+}
+if (fxYSlider) {
+  fxYSlider.oninput = () => {
+    fxPosByDir[state.dir].y = Number(fxYSlider.value);
+    syncFxSliders();
+    renderFx();
+  };
+}
+if (fxRotSlider) {
+  fxRotSlider.oninput = () => {
+    fxPosByDir[state.dir].rot = Number(fxRotSlider.value);
+    syncFxSliders();
+    renderFx();
+  };
+}
+if (fxScaleSlider) {
+  fxScaleSlider.oninput = () => {
+    fxPosByDir[state.dir].esc = Number(fxScaleSlider.value) / 10.0;
+    syncFxSliders();
+    renderFx();
+  };
+}
+
+const picToggle = document.getElementById("picaduraToggle");
+const picAlways = document.getElementById("picaduraAlways");
+const picStart = document.getElementById("picaduraStartSlider");
+const picSpeed = document.getElementById("picaduraSpeedSlider");
+const picX = document.getElementById("picaduraXSlider");
+const picY = document.getElementById("picaduraYSlider");
+const picRot = document.getElementById("picaduraRotSlider");
+const picScale = document.getElementById("picaduraScaleSlider");
+const btnCopyPic = document.getElementById("btnCopyPicadura");
+if (picToggle) picToggle.onchange = () => renderFx();
+if (picAlways) picAlways.onchange = () => renderFx();
+if (picStart) picStart.oninput = () => {
+  const c = Math.max(1, Math.min(25, Math.round((Number(picStart.value) / 100) * 24) + 1));
+  document.getElementById("picaduraStartLabel").textContent = `${picStart.value}% (c${String(c).padStart(2, "0")})`;
+  renderFx();
+};
+if (picSpeed) picSpeed.oninput = () => {
+  document.getElementById("picaduraSpeedLabel").textContent = `${(Number(picSpeed.value) / 10).toFixed(1)}x`;
+  renderFx();
+};
+if (picX) picX.oninput = () => {
+  PICADURA_POS_BY_DIR[state.dir].x = Number(picX.value);
+  syncPicaduraSliders();
+  renderFx();
+};
+if (picY) picY.oninput = () => {
+  PICADURA_POS_BY_DIR[state.dir].y = Number(picY.value);
+  syncPicaduraSliders();
+  renderFx();
+};
+if (picRot) picRot.oninput = () => {
+  PICADURA_POS_BY_DIR[state.dir].rot = Number(picRot.value);
+  syncPicaduraSliders();
+  renderFx();
+};
+if (picScale) picScale.oninput = () => {
+  PICADURA_POS_BY_DIR[state.dir].esc = Number(picScale.value) / 10.0;
+  syncPicaduraSliders();
+  renderFx();
+};
+if (btnCopyPic) btnCopyPic.onclick = () => {
+  const txt = JSON.stringify({
+    inicioPct: Number(picStart ? picStart.value : 32),
+    rapidez: Number(picSpeed ? picSpeed.value : 10) / 10.0,
+    porDir: PICADURA_POS_BY_DIR
+  }, null, 2);
+  navigator.clipboard?.writeText(txt);
+  btnCopyPic.textContent = "Copiado";
+  setTimeout(() => { btnCopyPic.textContent = "Copiar ajuste"; }, 1200);
+};
+
+const rafToggle = document.getElementById("rafagaToggle");
+const rafAlways = document.getElementById("rafagaAlways");
+const rafStart = document.getElementById("rafagaStartSlider");
+const rafSpeed = document.getElementById("rafagaSpeedSlider");
+const rafWaves = document.getElementById("rafagaWavesSlider");
+const rafExpand = document.getElementById("rafagaExpandSlider");
+const rafX = document.getElementById("rafagaXSlider");
+const rafY = document.getElementById("rafagaYSlider");
+const rafRot = document.getElementById("rafagaRotSlider");
+const rafScale = document.getElementById("rafagaScaleSlider");
+const btnCopyRaf = document.getElementById("btnCopyRafaga");
+if (rafToggle) rafToggle.onchange = () => renderFx();
+if (rafAlways) rafAlways.onchange = () => renderFx();
+if (rafStart) rafStart.oninput = () => {
+  const c = Math.max(1, Math.min(25, Math.round((Number(rafStart.value) / 100) * 24) + 1));
+  document.getElementById("rafagaStartLabel").textContent = `${rafStart.value}% (c${String(c).padStart(2, "0")})`;
+  renderFx();
+};
+if (rafSpeed) rafSpeed.oninput = () => {
+  document.getElementById("rafagaSpeedLabel").textContent = `${(Number(rafSpeed.value) / 10).toFixed(1)}x`;
+  renderFx();
+};
+if (rafWaves) rafWaves.oninput = () => {
+  document.getElementById("rafagaWavesLabel").textContent = String(rafWaves.value);
+  renderFx();
+};
+if (rafExpand) rafExpand.oninput = () => {
+  document.getElementById("rafagaExpandLabel").textContent = `${(Number(rafExpand.value) / 10).toFixed(1)}x`;
+  renderFx();
+};
+if (rafX) rafX.oninput = () => {
+  RAFAGA_POS_BY_DIR[state.dir].x = Number(rafX.value);
+  syncRafagaSliders();
+  renderFx();
+};
+if (rafY) rafY.oninput = () => {
+  RAFAGA_POS_BY_DIR[state.dir].y = Number(rafY.value);
+  syncRafagaSliders();
+  renderFx();
+};
+if (rafRot) rafRot.oninput = () => {
+  RAFAGA_POS_BY_DIR[state.dir].rot = Number(rafRot.value);
+  syncRafagaSliders();
+  renderFx();
+};
+if (rafScale) rafScale.oninput = () => {
+  RAFAGA_POS_BY_DIR[state.dir].esc = Number(rafScale.value) / 10.0;
+  syncRafagaSliders();
+  renderFx();
+};
+if (btnCopyRaf) btnCopyRaf.onclick = () => {
+  const txt = JSON.stringify({
+    inicioPct: Number(rafStart ? rafStart.value : 28),
+    rapidez: Number(rafSpeed ? rafSpeed.value : 18) / 10.0,
+    oleadas: Number(rafWaves ? rafWaves.value : 3),
+    expansion: Number(rafExpand ? rafExpand.value : 15) / 10.0,
+    porDir: RAFAGA_POS_BY_DIR
+  }, null, 2);
+  navigator.clipboard?.writeText(txt);
+  btnCopyRaf.textContent = "Copiado";
+  setTimeout(() => { btnCopyRaf.textContent = "Copiar ajuste"; }, 1200);
+};
+
+const choToggle = document.getElementById("chorroToggle");
+const choAlways = document.getElementById("chorroAlways");
+const choStart = document.getElementById("chorroStartSlider");
+const choSpeed = document.getElementById("chorroSpeedSlider");
+const choReach = document.getElementById("chorroReachSlider");
+const choX = document.getElementById("chorroXSlider");
+const choY = document.getElementById("chorroYSlider");
+const choRot = document.getElementById("chorroRotSlider");
+const choScale = document.getElementById("chorroScaleSlider");
+const btnCopyCho = document.getElementById("btnCopyChorro");
+if (choToggle) choToggle.onchange = () => renderFx();
+if (choAlways) choAlways.onchange = () => renderFx();
+if (choStart) choStart.oninput = () => {
+  const c = Math.max(1, Math.min(25, Math.round((Number(choStart.value) / 100) * 24) + 1));
+  document.getElementById("chorroStartLabel").textContent = `${choStart.value}% (c${String(c).padStart(2, "0")})`;
+  renderFx();
+};
+if (choSpeed) choSpeed.oninput = () => {
+  document.getElementById("chorroSpeedLabel").textContent = `${(Number(choSpeed.value) / 10).toFixed(1)}x`;
+  renderFx();
+};
+if (choReach) choReach.oninput = () => {
+  document.getElementById("chorroReachLabel").textContent = `${(Number(choReach.value) / 10).toFixed(1)}x`;
+  renderFx();
+};
+if (choX) choX.oninput = () => {
+  CHORRO_POS_BY_DIR[state.dir].x = Number(choX.value);
+  syncChorroSliders();
+  renderFx();
+};
+if (choY) choY.oninput = () => {
+  CHORRO_POS_BY_DIR[state.dir].y = Number(choY.value);
+  syncChorroSliders();
+  renderFx();
+};
+if (choRot) choRot.oninput = () => {
+  CHORRO_POS_BY_DIR[state.dir].rot = Number(choRot.value);
+  syncChorroSliders();
+  renderFx();
+};
+if (choScale) choScale.oninput = () => {
+  CHORRO_POS_BY_DIR[state.dir].esc = Number(choScale.value) / 10.0;
+  syncChorroSliders();
+  renderFx();
+};
+if (btnCopyCho) btnCopyCho.onclick = () => {
+  const txt = JSON.stringify({
+    inicioPct: Number(choStart ? choStart.value : 32),
+    rapidez: Number(choSpeed ? choSpeed.value : 18) / 10.0,
+    alcance: Number(choReach ? choReach.value : 14) / 10.0,
+    porDir: CHORRO_POS_BY_DIR
+  }, null, 2);
+  navigator.clipboard?.writeText(txt);
+  btnCopyCho.textContent = "Copiado";
+  setTimeout(() => { btnCopyCho.textContent = "Copiar ajuste"; }, 1200);
+};
+
+let draggingFx = false;
+function updateFxFromPointer(e) {
+  const isBeetle = state.enemy === "escarabajo" && (state.anim === "tenazas" || state.anim === "carga");
+  const isWaspSting = state.enemy === "avispa" && state.anim === "picadura";
+  const isWaspGust = state.enemy === "avispa" && state.anim === "rafaga";
+  const isWaspJet = state.enemy === "avispa" && state.anim === "chorro";
+  if (!isBeetle && !isWaspSting && !isWaspGust && !isWaspJet) return;
+  const r = mainStage.getBoundingClientRect();
+  const zScale = (state.zoom || 100) / 100.0;
+  const rawX = (e.clientX - r.left) / r.width;
+  const rawY = (e.clientY - r.top) / r.height;
+  const px = Math.max(5, Math.min(95, Math.round((0.5 + (rawX - 0.5) / zScale) * 100)));
+  const py = Math.max(5, Math.min(95, Math.round((0.5 + (rawY - 0.5) / zScale) * 100)));
+  if (isWaspSting) {
+    PICADURA_POS_BY_DIR[state.dir].x = px;
+    PICADURA_POS_BY_DIR[state.dir].y = py;
+    syncPicaduraSliders();
+  } else if (isWaspGust) {
+    RAFAGA_POS_BY_DIR[state.dir].x = px;
+    RAFAGA_POS_BY_DIR[state.dir].y = py;
+    syncRafagaSliders();
+  } else if (isWaspJet) {
+    CHORRO_POS_BY_DIR[state.dir].x = px;
+    CHORRO_POS_BY_DIR[state.dir].y = py;
+    syncChorroSliders();
+  } else if (state.anim === "carga") {
+    alasPosByDir[state.dir].x = px;
+    alasPosByDir[state.dir].y = py;
+    syncAlasSliders();
+  } else {
+    fxPosByDir[state.dir].x = px;
+    fxPosByDir[state.dir].y = py;
+    syncFxSliders();
+  }
+  renderFx();
+}
+mainStage.addEventListener("pointerdown", (e) => {
+  if ((state.enemy === "escarabajo" && (state.anim === "tenazas" || state.anim === "carga")) ||
+      (state.enemy === "avispa" && (state.anim === "picadura" || state.anim === "rafaga" || state.anim === "chorro"))) {
+    draggingFx = true;
+    mainStage.setPointerCapture(e.pointerId);
+    updateFxFromPointer(e);
+  }
+});
+mainStage.addEventListener("pointermove", (e) => {
+  if (draggingFx) updateFxFromPointer(e);
+});
+mainStage.addEventListener("pointerup", () => { draggingFx = false; });
+mainStage.addEventListener("pointercancel", () => { draggingFx = false; });
+
+const alasStartSlider = document.getElementById("alasStartSlider");
+const alasStartLabel = document.getElementById("alasStartLabel");
+const alasFlapsSlider = document.getElementById("alasFlapsSlider");
+const alasFlapsLabel = document.getElementById("alasFlapsLabel");
+const alasSpeedSlider = document.getElementById("alasSpeedSlider");
+const alasSpeedLabel = document.getElementById("alasSpeedLabel");
+const alasAlphaSlider = document.getElementById("alasAlphaSlider");
+const alasAlphaLabel = document.getElementById("alasAlphaLabel");
+const alasXSlider = document.getElementById("alasXSlider");
+const alasYSlider = document.getElementById("alasYSlider");
+const alasRotSlider = document.getElementById("alasRotSlider");
+const alasScaleSlider = document.getElementById("alasScaleSlider");
+const btnCopyAlas = document.getElementById("btnCopyAlas");
+
+if (alasStartSlider) {
+  alasStartSlider.oninput = () => {
+    state.alasStartPct = Number(alasStartSlider.value);
+    const f = Math.round((state.alasStartPct / 100) * 24) + 1;
+    alasStartLabel.textContent = `${state.alasStartPct}% (c${String(f).padStart(2, "0")})`;
+    renderFx();
+  };
+}
+if (alasFlapsSlider) {
+  alasFlapsSlider.oninput = () => {
+    state.alasFlaps = Number(alasFlapsSlider.value);
+    alasFlapsLabel.textContent = String(state.alasFlaps);
+    renderFx();
+  };
+}
+if (alasSpeedSlider) {
+  alasSpeedSlider.oninput = () => {
+    state.alasSpeed = Number(alasSpeedSlider.value) / 10.0;
+    alasSpeedLabel.textContent = `${state.alasSpeed.toFixed(1)}x`;
+    renderFx();
+  };
+}
+if (alasAlphaSlider) {
+  alasAlphaSlider.oninput = () => {
+    state.alasAlpha = Number(alasAlphaSlider.value);
+    alasAlphaLabel.textContent = `${state.alasAlpha}%`;
+    renderFx();
+  };
+}
+if (alasXSlider) {
+  alasXSlider.oninput = () => {
+    alasPosByDir[state.dir].x = Number(alasXSlider.value);
+    syncAlasSliders();
+    renderFx();
+  };
+}
+if (alasYSlider) {
+  alasYSlider.oninput = () => {
+    alasPosByDir[state.dir].y = Number(alasYSlider.value);
+    syncAlasSliders();
+    renderFx();
+  };
+}
+if (alasRotSlider) {
+  alasRotSlider.oninput = () => {
+    alasPosByDir[state.dir].rot = Number(alasRotSlider.value);
+    syncAlasSliders();
+    renderFx();
+  };
+}
+if (alasScaleSlider) {
+  alasScaleSlider.oninput = () => {
+    alasPosByDir[state.dir].esc = Number(alasScaleSlider.value) / 10.0;
+    syncAlasSliders();
+    renderFx();
+  };
+}
+if (btnCopyAlas) {
+  btnCopyAlas.onclick = async () => {
+    const startFrame = Math.round((state.alasStartPct / 100) * 24) + 1;
+    const totalAnimS = 25 / state.fps;
+    const retrasoS = ((state.alasStartPct / 100) * totalAnimS).toFixed(2);
+    const txt = JSON.stringify({
+      inicio_pct: state.alasStartPct,
+      cuadro_inicio: startFrame,
+      aleteos: state.alasFlaps,
+      velocidad: state.alasSpeed,
+      opacidad: state.alasAlpha,
+      fps: state.fps,
+      retraso_s: Number(retrasoS),
+      vistas: alasPosByDir
+    }, null, 2);
+    try { await navigator.clipboard.writeText(txt); } catch (e) {}
+    btnCopyAlas.textContent = "Copiado!";
+    setTimeout(() => { btnCopyAlas.textContent = "Copiar ajuste"; }, 1200);
+  };
+}
+
+const zoomSlider = document.getElementById("zoomSlider");
+const zoomLabel = document.getElementById("zoomLabel");
+if (zoomSlider) {
+  zoomSlider.oninput = () => {
+    state.zoom = Number(zoomSlider.value);
+    if (zoomLabel) zoomLabel.textContent = `${state.zoom}%`;
+    render();
+  };
+}
+
+const btnSpinBall = document.getElementById("btnSpinBall");
+const btnHitBall = document.getElementById("btnHitBall");
+const spinStepSlider = document.getElementById("spinStepSlider");
+const spinStepLabel = document.getElementById("spinStepLabel");
+function hitBallInViewer() {
+  if (state.enemy !== "escarabajo" || state.anim !== "defensa") return;
+  if (state.frame < 6 || state.frame > 21) state.frame = 10;
+  spinHitVel = Math.min(26.0, Math.max(16.0, spinHitVel + 16.0));
+}
+if (btnSpinBall) {
+  btnSpinBall.onclick = () => {
+    state.spinBall = !state.spinBall;
+    btnSpinBall.textContent = `Girar 360°: ${state.spinBall ? "ON" : "OFF"}`;
+  };
+}
+if (btnHitBall) {
+  btnHitBall.onclick = hitBallInViewer;
+}
+mainStage.addEventListener("click", () => {
+  if (state.enemy === "escarabajo" && state.anim === "defensa") hitBallInViewer();
+});
+if (spinStepSlider) {
+  spinStepSlider.oninput = () => {
+    state.spinStep = Number(spinStepSlider.value);
+    if (spinStepLabel) spinStepLabel.textContent = String(state.spinStep);
+  };
+}
+
+buildEnemyUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

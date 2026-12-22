@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor del HUD táctil · Odisea Dragón</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+  body { margin: 0; background: #14151c; color: #f4ead8; }
+  header { padding: 14px 20px 8px; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 4px 0; color: #c9bda8; font-size: 14px; }
+  #stage { position: relative; width: min(96vw, 1280px); aspect-ratio: 16 / 9; margin: 12px auto;
+    background: #252a38; border: 2px solid #786746; border-radius: 8px; overflow: hidden;
+    touch-action: none; user-select: none; }
+  #stage::before { content: ""; position: absolute; inset: 0;
+    background-image: linear-gradient(#ffffff12 1px, transparent 1px), linear-gradient(90deg, #ffffff12 1px, transparent 1px);
+    background-size: 10% 10%; pointer-events: none; }
+  .btn { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 2px solid #f0c76a;
+    background: #3a2d20dd; color: #ffe9b7; display: flex; align-items: center; justify-content: center;
+    text-align: center; font-weight: 700; font-size: clamp(9px, 1.15vw, 14px); cursor: grab;
+    box-shadow: 0 2px 8px #0008; padding: 2px; touch-action: none; }
+  .btn:active { cursor: grabbing; }
+  .btn.sel { outline: 3px solid #7fe0ff; outline-offset: 3px; }
+  .btn.hud { border-color: #9aa7c7; background: #293049dd; color: #cbd6ee; cursor: not-allowed; opacity: .8; }
+  .controls { width: min(96vw, 1280px); margin: 0 auto 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .box { background: #1e2230; border: 1px solid #4b536b; border-radius: 8px; padding: 10px 14px; }
+  input[type=range] { width: 190px; vertical-align: middle; }
+  button { background: #8b642c; color: #fff6de; border: 1px solid #e7bd70; border-radius: 7px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+  button:hover { background: #a77837; }
+  #out { width: min(96vw, 1280px); box-sizing: border-box; margin: 0 auto 20px; min-height: 100px; background: #0f1118;
+    color: #d6e6ff; border: 1px solid #4b536b; border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; font-size: 13px; }
+  .hint { color: #99a6c3; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Editor del HUD táctil</h1>
+  <p>Arrastra un botón para moverlo. Selecciónalo y usa la rueda del ratón, la barra «Tamaño» o las teclas + / − para cambiar su radio. La cruz de ataque (□ △ ○ ✕) es del HUD y no se mueve aquí.</p>
+</header>
+<div id="stage" aria-label="Vista de 1280 × 720"></div>
+<div class="controls">
+  <div class="box">Seleccionado: <strong id="selname">—</strong></div>
+  <div class="box">Tamaño (radio): <input id="radius" type="range" min="24" max="120" step="1" value="46"> <span id="radval">46</span></div>
+  <button id="reset">Restablecer</button>
+  <button id="export">Descargar hud_tactil.json</button>
+</div>
+<pre id="out">El archivo se llama hud_tactil.json. Para que el juego lo use, guárdalo en data/hud_tactil.json del proyecto y vuelve a exportar el APK. El juego también lee una copia del jugador en user://hud_tactil.json.</pre>
+<script>
+const W = 1280, H = 720;
+const defaults = {
+  guardia: { c: [400, 653], r: 54, label: "Guardia" },
+  postura: { c: [1120, 567], r: 47, label: "Postura" },
+  correr: { c: [1205, 506], r: 47, label: "Correr" },
+  pausa: { c: [1225, 55], r: 36, label: "Pausa" },
+  rueda_astral: { c: [861, 652], r: 54, label: "Rueda astral" }
+};
+// La cruz de ataque se dibuja como referencia, pero su sitio y tamaño son del HudCruces.
+const hudFixed = [
+  ["□", 1008, 534, 94], ["△", 1097, 474, 94], ["○", 1206, 645, 108], ["✕", 1046, 647, 94]
+];
+let state = structuredClone(defaults);
+let selected = null;
+const stage = document.getElementById("stage");
+const selname = document.getElementById("selname");
+const radius = document.getElementById("radius");
+const radval = document.getElementById("radval");
+
+function draw() {
+  stage.innerHTML = "";
+  for (const [label, x, y, d] of hudFixed) {
+    const dEl = document.createElement("div");
+    dEl.className = "btn hud";
+    dEl.style.left = `${x / W * 100}%`; dEl.style.top = `${y / H * 100}%`;
+    dEl.style.width = `${d / W * 100}%`; dEl.style.aspectRatio = "1";
+    dEl.textContent = label;
+    stage.appendChild(dEl);
+  }
+  for (const [id, b] of Object.entries(state)) {
+    const el = document.createElement("div");
+    el.className = "btn" + (selected === id ? " sel" : "");
+    el.dataset.id = id;
+    el.style.left = `${b.c[0] / W * 100}%`; el.style.top = `${b.c[1] / H * 100}%`;
+    el.style.width = `${b.r * 2 / W * 100}%`; el.style.aspectRatio = "1";
+    el.textContent = b.label;
+    el.addEventListener("pointerdown", e => {
+      selected = id; selname.textContent = id; radius.value = b.r; radval.textContent = b.r;
+      el.setPointerCapture(e.pointerId);
+      const start = { x: e.clientX, y: e.clientY, cx: b.c[0], cy: b.c[1] };
+      const move = ev => {
+        const r = stage.getBoundingClientRect();
+        const dx = (ev.clientX - start.x) / r.width * W;
+        const dy = (ev.clientY - start.y) / r.height * H;
+        b.c[0] = Math.round(Math.min(W - 24, Math.max(24, start.cx + dx)));
+        b.c[1] = Math.round(Math.min(H - 24, Math.max(24, start.cy + dy)));
+        draw();
+      };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); draw(); };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      draw();
+      e.preventDefault();
+    });
+    el.addEventListener("wheel", e => {
+      if (selected !== id) return;
+      e.preventDefault();
+      b.r = Math.round(Math.min(120, Math.max(24, b.r + (e.deltaY < 0 ? 2 : -2))));
+      radius.value = b.r; radval.textContent = b.r; draw();
+    }, { passive: false });
+    stage.appendChild(el);
+  }
+}
+
+radius.addEventListener("input", () => {
+  if (!selected) return;
+  state[selected].r = Number(radius.value);
+  radval.textContent = radius.value;
+  draw();
+});
+document.addEventListener("keydown", e => {
+  if (!selected || !state[selected]) return;
+  if (e.key === "+" || e.key === "=") { state[selected].r = Math.min(120, state[selected].r + 2); }
+  else if (e.key === "-") { state[selected].r = Math.max(24, state[selected].r - 2); }
+  else return;
+  radius.value = state[selected].r; radval.textContent = state[selected].r; draw();
+});
+document.getElementById("reset").addEventListener("click", () => {
+  state = structuredClone(defaults); selected = null; selname.textContent = "—"; draw();
+});
+document.getElementById("export").addEventListener("click", () => {
+  const out = { version: 1, botones: {} };
+  for (const [id, b] of Object.entries(state)) out.botones[id] = { c: b.c, r: b.r };
+  const text = JSON.stringify(out, null, 2);
+  document.getElementById("out").textContent = text;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text + "\n"], { type: "application/json" }));
+  a.download = "hud_tactil.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+draw();
+</script>
+</body>
+</html>

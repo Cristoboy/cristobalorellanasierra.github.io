@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Limpiador Frame por Frame (Canvas) — Odisea Dragón</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:#0f1218; color:#e6edf3; }
+  header { padding:12px 18px; background:#161b24; border-bottom:1px solid #262e3d; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; color:#f4d06f; }
+  .bar { padding:10px 18px; background:#131720; border-bottom:1px solid #222938; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  select, button, input { background:#1c2330; color:#e6edf3; border:1px solid #2f394c; border-radius:6px; padding:6px 10px; font-size:13px; }
+  button { cursor:pointer; }
+  button:hover { border-color:#58a6ff; }
+  button.on { background:#24344d; border-color:#58a6ff; color:#fff; }
+  button.primary { background:#1f6feb; border-color:#388bfd; color:#fff; font-weight:600; }
+  button.good { background:#1b5e3a; border-color:#2ea043; color:#fff; font-weight:600; }
+  .main { display:flex; gap:18px; padding:16px 18px; align-items:flex-start; flex-wrap:wrap; }
+  .stage-wrap { position:relative; background:#181c26; border:1px solid #2b3344; border-radius:10px; padding:10px; }
+  .stage-wrap.checker canvas#cv {
+    background-image: linear-gradient(45deg, #202634 25%, transparent 25%),
+      linear-gradient(-45deg, #202634 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #202634 75%),
+      linear-gradient(-45deg, transparent 75%, #202634 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  }
+  canvas#cv { display:block; width:512px; height:512px; image-rendering:pixelated; cursor:crosshair; border-radius:6px; background:#12161f; }
+  .side { flex:1; min-width:260px; max-width:380px; display:flex; flex-direction:column; gap:12px; }
+  .panel { background:#161b24; border:1px solid #262e3d; border-radius:10px; padding:12px; font-size:13px; }
+  .panel h3 { margin:0 0 8px; font-size:13px; color:#f4d06f; text-transform:uppercase; letter-spacing:.04em; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .row:last-child { margin-bottom:0; }
+  canvas#prev { width:192px; height:192px; image-rendering:pixelated; background:#181c26; border:1px solid #2b3344; border-radius:8px; display:block; }
+  .muted { color:#8b949e; font-size:12px; }
+  .status { font-size:12px; color:#7ee787; min-height:16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Limpiador Frame por Frame (HTML5 Canvas)</h1>
+  <span class="muted">Haz clic en zonas blancas con la Varita Mágica o borra píxeles con el Borrador · Atajos: ←/→ cuadro, Ctrl+Z deshacer, Ctrl+S guardar</span>
+</header>
+
+<div class="bar">
+  <label>Personaje:
+    <select id="selChar">
+      <option value="lian" selected>Elian (lian)</option>
+      <option value="ryo">Ryomi (ryo)</option>
+      <option value="tobal">Tobal (tobal)</option>
+    </select>
+  </label>
+  <label>Dirección:
+    <select id="selDir">
+      <option value="frente_derecha" selected>frente_derecha</option>
+      <option value="derecha">derecha</option>
+      <option value="espalda_derecha">espalda_derecha</option>
+      <option value="espalda_izquierda">espalda_izquierda</option>
+      <option value="izquierda">izquierda</option>
+      <option value="frente_izquierda">frente_izquierda</option>
+      <option value="frente">frente</option>
+      <option value="espalda">espalda</option>
+    </select>
+  </label>
+  <button id="btnPrev">◀ Anterior</button>
+  <span id="lblFrame" style="min-width:95px;text-align:center;font-weight:600">Frame 01 / 56</span>
+  <button id="btnNext">Siguiente ▶</button>
+  <input id="rngFrame" type="range" min="1" max="56" value="1" style="width:140px" />
+  <button id="btnBg">Fondo: Oscuro</button>
+</div>
+
+<div class="main">
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="cv" width="256" height="256"></canvas>
+  </div>
+
+  <div class="side">
+    <div class="panel">
+      <h3>Herramientas Canvas</h3>
+      <div class="row">
+        <button id="toolWand" class="on">Varita Mágica (Relleno transparente)</button>
+        <button id="toolErase">Borrador</button>
+      </div>
+      <div class="row">
+        <label>Tolerancia varita: <input id="rngTol" type="range" min="5" max="90" value="38" style="width:110px" /> <span id="vTol">38</span></label>
+      </div>
+      <div class="row">
+        <label>Tamaño borrador: <input id="rngSize" type="range" min="1" max="14" value="3" style="width:110px" /> <span id="vSize">3</span> px</label>
+      </div>
+      <div class="row">
+        <button id="btnUndo">Deshacer (Ctrl+Z)</button>
+        <button id="btnAutoClean">Auto-limpiar bordes este frame</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Guardar Cambios</h3>
+      <div class="row">
+        <button id="btnLinkDir" class="good">Conectar carpeta base/ para guardado directo</button>
+      </div>
+      <div class="row">
+        <button id="btnSave" class="primary">Guardar frame actual (Ctrl+S)</button>
+        <button id="btnDownload">Descargar PNG</button>
+      </div>
+      <div id="status" class="status"></div>
+      <div class="muted" style="margin-top:6px">
+        Tip: si conectas la carpeta <code>assets/sprites/lian/base</code>, cada vez que presiones <b>Guardar</b> se sobrescribe el archivo <code>XX.png</code> directamente en tu proyecto.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Vista Previa Animada</h3>
+      <div class="row">
+        <canvas id="prev" width="256" height="256"></canvas>
+        <div>
+          <button id="btnPlay">Play</button>
+          <div class="muted" style="margin-top:8px">16 FPS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BASE = "../assets/sprites/";
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d", { willReadFrequently: true });
+const pcv = document.getElementById("prev");
+const pctx = pcv.getContext("2d");
+
+let state = {
+  char: "lian",
+  dir: "frente_derecha",
+  frame: 1,
+  tool: "wand",
+  tol: 38,
+  brush: 3,
+  checker: false,
+  playing: false,
+  drawing: false,
+  dirHandle: null,
+  undo: []
+};
+
+const editedFrames = {}; // key: "char/dir/frame" -> ImageData
+
+function frameKey(c=state.char, d=state.dir, f=state.frame){
+  return `${c}/${d}/${String(f).padStart(2,"0")}`;
+}
+function frameUrl(c=state.char, d=state.dir, f=state.frame){
+  return `${BASE}${c}/base/quieto_ocio_${d}/${String(f).padStart(2,"0")}.png`;
+}
+function setStatus(msg, ok=true){
+  const el = document.getElementById("status");
+  el.style.color = ok ? "#7ee787" : "#ffa657";
+  el.textContent = msg;
+}
+function pushUndo(){
+  state.undo.push(ctx.getImageData(0, 0, 256, 256));
+  if(state.undo.length > 30) state.undo.shift();
+}
+function loadCurrentFrame(){
+  state.undo = [];
+  document.getElementById("lblFrame").textContent = `Frame ${String(state.frame).padStart(2,"0")} / 56`;
+  document.getElementById("rngFrame").value = state.frame;
+  const k = frameKey();
+  if(editedFrames[k]){
+    ctx.putImageData(editedFrames[k], 0, 0);
+    return;
+  }
+  const im = new Image();
+  im.onload = () => {
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.drawImage(im, 0, 0, 256, 256);
+  };
+  im.src = frameUrl() + "?t=" + Date.now();
+}
+function commitEdit(){
+  editedFrames[frameKey()] = ctx.getImageData(0, 0, 256, 256);
+}
+
+function getCanvasCoords(e){
+  const r = cv.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(255, Math.floor((e.clientX - r.left) * 256 / r.width))),
+    y: Math.max(0, Math.min(255, Math.floor((e.clientY - r.top) * 256 / r.height)))
+  };
+}
+
+function magicErase(sx, sy, tol){
+  const img = ctx.getImageData(0, 0, 256, 256);
+  const d = img.data;
+  const idx0 = (sy * 256 + sx) * 4;
+  if(d[idx0+3] === 0) return;
+  const r0 = d[idx0], g0 = d[idx0+1], b0 = d[idx0+2];
+  pushUndo();
+  const seen = new Uint8Array(256 * 256);
+  const stack = [sx, sy];
+  seen[sy * 256 + sx] = 1;
+  while(stack.length){
+    const y = stack.pop(), x = stack.pop();
+    const p = (y * 256 + x) * 4;
+    d[p] = d[p+1] = d[p+2] = d[p+3] = 0;
+    const nbrs = [[x-1,y],[x+1,y],[x,y-1],[x,y+1]];
+    for(const [nx, ny] of nbrs){
+      if(nx<0 || nx>=256 || ny<0 || ny>=256) continue;
+      const ni = ny * 256 + nx;
+      if(seen[ni]) continue;
+      const np = ni * 4;
+      if(d[np+3] === 0) continue;
+      const dist = Math.max(Math.abs(d[np]-r0), Math.abs(d[np+1]-g0), Math.abs(d[np+2]-b0));
+      if(dist <= tol){
+        seen[ni] = 1;
+        stack.push(nx, ny);
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  commitEdit();
+}
+
+function eraseBrush(cx, cy){
+  const img = ctx.getImageData(0, 0, 256, 256);
+  const d = img.data;
+  const r = Math.floor(state.brush / 2);
+  for(let dy=-r; dy<=r; dy++){
+    for(let dx=-r; dx<=r; dx++){
+      if(dx*dx + dy*dy > r*r + 0.5) continue;
+      const x = cx + dx, y = cy + dy;
+      if(x<0 || x>=256 || y<0 || y>=256) continue;
+      const p = (y * 256 + x) * 4;
+      d[p] = d[p+1] = d[p+2] = d[p+3] = 0;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  commitEdit();
+}
+
+function autoCleanCurrent(){
+  const img = ctx.getImageData(0, 0, 256, 256);
+  const d = img.data;
+  pushUndo();
+  let removed = 0;
+  // Remove bright neutral pixels touching transparent pixels (2 passes)
+  for(let pass=0; pass<2; pass++){
+    const toZero = [];
+    for(let y=0; y<256; y++){
+      for(let x=0; x<256; x++){
+        const p = (y*256+x)*4;
+        if(d[p+3] === 0) continue;
+        const mn = Math.min(d[p], d[p+1], d[p+2]);
+        const mx = Math.max(d[p], d[p+1], d[p+2]);
+        if(mn < 175 || (mx - mn) > 35) continue;
+        let nearTrans = false;
+        for(let dy=-1; dy<=1 && !nearTrans; dy++){
+          for(let dx=-1; dx<=1; dx++){
+            const nx=x+dx, ny=y+dy;
+            if(nx<0||nx>=256||ny<0||ny>=256 || d[(ny*256+nx)*4+3]===0){ nearTrans=true; break; }
+          }
+        }
+        if(nearTrans) toZero.push(p);
+      }
+    }
+    for(const p of toZero){ d[p]=d[p+1]=d[p+2]=d[p+3]=0; removed++; }
+  }
+  ctx.putImageData(img, 0, 0);
+  commitEdit();
+  setStatus(`Auto-limpieza: ${removed} px eliminados en este frame.`);
+}
+
+cv.addEventListener("mousedown", e => {
+  const {x, y} = getCanvasCoords(e);
+  if(state.tool === "wand"){
+    magicErase(x, y, state.tol);
+  } else {
+    pushUndo();
+    state.drawing = true;
+    eraseBrush(x, y);
+  }
+});
+cv.addEventListener("mousemove", e => {
+  if(!state.drawing || state.tool !== "erase") return;
+  const {x, y} = getCanvasCoords(e);
+  eraseBrush(x, y);
+});
+window.addEventListener("mouseup", () => { state.drawing = false; });
+
+async function saveCurrentFrame(){
+  const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+  const fname = `${String(state.frame).padStart(2,"0")}.png`;
+  if(state.dirHandle){
+    try{
+      let targetDir = state.dirHandle;
+      // Support selecting either assets/sprites/<char>/base OR quieto_ocio_<dir> directly
+      const subName = `quieto_ocio_${state.dir}`;
+      try { targetDir = await state.dirHandle.getDirectoryHandle(subName, { create: false }); }
+      catch {
+        try {
+          const baseDir = await state.dirHandle.getDirectoryHandle("base", { create: false });
+          targetDir = await baseDir.getDirectoryHandle(subName, { create: false });
+        } catch {}
+      }
+      const fh = await targetDir.getFileHandle(fname, { create: true });
+      const w = await fh.createWritable();
+      await w.write(blob);
+      await w.close();
+      setStatus(`Guardado directo: quieto_ocio_${state.dir}/${fname}`);
+      return;
+    } catch(err){
+      setStatus("Error al guardar directo (" + err.message + "). Descargando PNG...", false);
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fname;
+  a.click();
+  setStatus(`Descargado ${fname} (conecta la carpeta base/ para guardar directo).`, false);
+}
+
+document.getElementById("selChar").onchange = e => { state.char=e.target.value; loadCurrentFrame(); };
+document.getElementById("selDir").onchange = e => { state.dir=e.target.value; loadCurrentFrame(); };
+document.getElementById("btnPrev").onclick = () => { state.frame = state.frame>1 ? state.frame-1 : 56; loadCurrentFrame(); };
+document.getElementById("btnNext").onclick = () => { state.frame = state.frame<56 ? state.frame+1 : 1; loadCurrentFrame(); };
+document.getElementById("rngFrame").oninput = e => { state.frame=+e.target.value; loadCurrentFrame(); };
+document.getElementById("btnBg").onclick = e => {
+  state.checker = !state.checker;
+  document.getElementById("stageWrap").classList.toggle("checker", state.checker);
+  e.target.textContent = state.checker ? "Fondo: Damero" : "Fondo: Oscuro";
+};
+document.getElementById("toolWand").onclick = () => {
+  state.tool="wand";
+  document.getElementById("toolWand").classList.add("on");
+  document.getElementById("toolErase").classList.remove("on");
+};
+document.getElementById("toolErase").onclick = () => {
+  state.tool="erase";
+  document.getElementById("toolErase").classList.add("on");
+  document.getElementById("toolWand").classList.remove("on");
+};
+document.getElementById("rngTol").oninput = e => { state.tol=+e.target.value; document.getElementById("vTol").textContent=state.tol; };
+document.getElementById("rngSize").oninput = e => { state.brush=+e.target.value; document.getElementById("vSize").textContent=state.brush; };
+document.getElementById("btnUndo").onclick = () => {
+  if(state.undo.length){ ctx.putImageData(state.undo.pop(), 0, 0); commitEdit(); }
+};
+document.getElementById("btnAutoClean").onclick = autoCleanCurrent;
+document.getElementById("btnSave").onclick = saveCurrentFrame;
+document.getElementById("btnDownload").onclick = () => { const old=state.dirHandle; state.dirHandle=null; saveCurrentFrame().then(()=>{state.dirHandle=old;}); };
+document.getElementById("btnLinkDir").onclick = async () => {
+  if(!window.showDirectoryPicker){
+    setStatus("Tu navegador no soporta showDirectoryPicker; usa Descargar PNG.", false);
+    return;
+  }
+  try{
+    state.dirHandle = await window.showDirectoryPicker({ mode:"readwrite" });
+    setStatus("Carpeta conectada: " + state.dirHandle.name + " (listo para Ctrl+S).");
+  } catch(e){
+    setStatus("Conexión cancelada.", false);
+  }
+};
+document.getElementById("btnPlay").onclick = e => {
+  state.playing = !state.playing;
+  e.target.textContent = state.playing ? "Pausa" : "Play";
+};
+
+window.addEventListener("keydown", e => {
+  if(e.key === "ArrowLeft"){ e.preventDefault(); document.getElementById("btnPrev").click(); }
+  else if(e.key === "ArrowRight"){ e.preventDefault(); document.getElementById("btnNext").click(); }
+  else if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); document.getElementById("btnUndo").click(); }
+  else if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); saveCurrentFrame(); }
+});
+
+let prevIdx = 1, lastT = 0;
+function loop(ts){
+  if(state.playing && ts - lastT > 1000/16){
+    lastT = ts;
+    prevIdx = (prevIdx % 56) + 1;
+  }
+  const showIdx = state.playing ? prevIdx : state.frame;
+  const k = frameKey(state.char, state.dir, showIdx);
+  if(editedFrames[k]){
+    pctx.clearRect(0, 0, 256, 256);
+    pctx.putImageData(editedFrames[k], 0, 0);
+  } else {
+    const im = new Image();
+    im.src = frameUrl(state.char, state.dir, showIdx);
+    if(im.complete && im.naturalWidth){
+      pctx.clearRect(0, 0, 256, 256);
+      pctx.drawImage(im, 0, 0, 256, 256);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+loadCurrentFrame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

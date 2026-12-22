@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Visor Rueda Astral · Gajo Unificado</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #0b0e17;
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 20px;
+  }
+  .panel {
+    background: #131929;
+    border: 1px solid #2b3550;
+    border-radius: 14px;
+    padding: 18px;
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  h1 { font-size: 17px; margin: 0; color: #fde68a; }
+  p.sub { font-size: 12px; margin: 0; color: #94a3b8; line-height: 1.4; }
+  .card {
+    background: #0d1220;
+    border: 1px solid #24304a;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row strong { font-size: 13px; }
+  .btns { display: flex; gap: 6px; }
+  button {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button.active { background: #b45309; border-color: #fde68a; color: #fff; font-weight: 600; }
+  button:hover { border-color: #94a3b8; }
+  select, input[type=range] { width: 100%; accent-color: #a855f7; }
+  select {
+    background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+    border-radius: 6px; padding: 5px 8px; font-size: 12px;
+  }
+  canvas {
+    background: radial-gradient(circle at center, #181f35 0%, #090c14 75%);
+    border: 1px solid #26314a;
+    border-radius: 18px;
+    cursor: pointer;
+  }
+  .legend { font-size: 11px; color: #94a3b8; line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<canvas id="c" width="600" height="600"></canvas>
+
+<div class="panel">
+  <h1>Rueda Astral · Gajo Unificado</h1>
+  <p class="sub">Haz clic directo en un gajo de la rueda para probar el flujo: <b>Lista → Encendida (foto + contador)</b>. Toca el centro para lanzar.</p>
+
+  <div id="controles"></div>
+
+  <div class="card">
+    <div class="row">
+      <strong>4.º Gajo (previsualizar nuevos símbolos)</strong>
+    </div>
+    <select id="cuarto">
+      <option value="candado">Bloqueado (candado actual)</option>
+      <option value="tot_halcon">Halcón Galáctico</option>
+      <option value="tot_oso_glaciar">Oso Glaciar</option>
+      <option value="tot_tortuga_vital">Tortuga Vital</option>
+      <option value="tot_zorro_fugaz">Zorro Fugaz</option>
+    </select>
+  </div>
+
+  <div class="legend">
+    • <b>Apagada / Lista:</b> Un solo gajo con el nuevo medallón del Guardia Astral y la barra de Adrenalina en el borde.<br>
+    • <b>Encendida:</b> Cambia a la foto encendida del personaje y el borde pasa a ser el contador regresivo.
+  </div>
+</div>
+
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+
+const PERSONAJES = [
+  { id: 'tobal', nombre: 'Tobal · León Estelar', dir: '←', ang: Math.PI, icono: 'tot_leon', retrato: '../assets/sprites/tobal/base/retrato_totemica.png', estado: 'lista', adr: 1.0, timer: 1.0 },
+  { id: 'ryo', nombre: 'Ryomi · Dragón de Roca', dir: '↑', ang: -Math.PI / 2, icono: 'tot_dragon_piedra', retrato: '../assets/sprites/ryo/base/retrato_totemica.png', estado: 'encendida', adr: 1.0, timer: 0.78 },
+  { id: 'lian', nombre: 'Elian · Lobo Cósmico', dir: '→', ang: 0, icono: 'tot_lobo', retrato: '../assets/sprites/lian/base/retrato_totemica.png', estado: 'cargando', adr: 0.62, timer: 1.0 },
+];
+
+let quien = 'ryo';
+let con = '';
+let cuartoModo = 'candado';
+
+const imgs = {};
+function loadImg(key, src) {
+  const im = new Image();
+  im.src = src;
+  imgs[key] = im;
+}
+
+loadImg('marco', '../assets/ui/rueda/marco_totemicas_sin_gemas.png');
+for (const k of ['tot_leon', 'tot_dragon_piedra', 'tot_lobo', 'tot_halcon', 'tot_oso_glaciar', 'tot_tortuga_vital', 'tot_zorro_fugaz']) {
+  loadImg(k, `../assets/ui/iconos/${k}.png`);
+}
+for (const p of PERSONAJES) loadImg('ret_' + p.id, p.retrato);
+
+function buildUI() {
+  const cont = document.getElementById('controles');
+  cont.innerHTML = '';
+  for (const p of PERSONAJES) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="row"><strong>${p.dir} ${p.nombre}</strong></div>
+      <div class="btns">
+        <button data-id="${p.id}" data-st="cargando" class="${p.estado==='cargando'?'active':''}">Cargando</button>
+        <button data-id="${p.id}" data-st="lista" class="${p.estado==='lista'?'active':''}">Lista</button>
+        <button data-id="${p.id}" data-st="encendida" class="${p.estado==='encendida'?'active':''}">Encendida</button>
+      </div>
+      <div class="row">
+        <span style="font-size:11px;color:#94a3b8;">${p.estado==='encendida'?'Contador':'Adrenalina'}</span>
+        <input type="range" min="0.05" max="1" step="0.01" value="${p.estado==='encendida'?p.timer:p.adr}" data-rng="${p.id}">
+      </div>
+    `;
+    cont.appendChild(card);
+  }
+  cont.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      const p = PERSONAJES.find(x => x.id === b.dataset.id);
+      p.estado = b.dataset.st;
+      if (p.estado === 'encendida') { p.timer = 1.0; if (!quien) quien = p.id; }
+      else if (quien === p.id) { quien = PERSONAJES.find(x => x.estado === 'encendida')?.id || ''; }
+      if (con === p.id && p.estado !== 'encendida') con = '';
+      buildUI();
+    };
+  });
+  cont.querySelectorAll('input[type=range]').forEach(r => {
+    r.oninput = () => {
+      const p = PERSONAJES.find(x => x.id === r.dataset.rng);
+      if (p.estado === 'encendida') p.timer = parseFloat(r.value);
+      else p.adr = parseFloat(r.value);
+    };
+  });
+}
+document.getElementById('cuarto').onchange = e => { cuartoModo = e.target.value; };
+buildUI();
+
+function slicePath(cx, cy, r0, r1, ang) {
+  const gap = 0.14;
+  const a0 = ang - Math.PI / 4 + gap;
+  const a1 = ang + Math.PI / 4 - gap;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r1, a0, a1);
+  ctx.arc(cx, cy, r0, a1, a0, true);
+  ctx.closePath();
+}
+
+function drawSlice(cx, cy, r, p, pulso) {
+  const r0 = r * 0.25;
+  const r1 = r * 0.87;
+  const a0 = p.ang - Math.PI / 4 + 0.15;
+  const span = Math.PI / 2 - 0.30;
+
+  // Barra de Adrenalina / Contador en el borde exterior
+  const rb = r * 0.935;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rb, a0, a0 + span);
+  ctx.strokeStyle = 'rgba(10,14,26,0.9)';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  const frac = p.estado === 'encendida' ? p.timer : (p.estado === 'lista' ? 1.0 : p.adr);
+  if (frac > 0.01) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rb, a0, a0 + span * frac);
+    ctx.strokeStyle = p.estado === 'lista' ? `rgba(216,180,254,${0.75 + 0.25 * pulso})` : '#a855f7';
+    ctx.lineWidth = 6.5;
+    ctx.stroke();
+  }
+
+  // Fondo del gajo único
+  slicePath(cx, cy, r0, r1, p.ang);
+  ctx.fillStyle = p.estado === 'encendida' ? 'rgba(22,12,34,0.96)' : 'rgba(12,16,30,0.9)';
+  ctx.fill();
+
+  ctx.save();
+  slicePath(cx, cy, r0, r1, p.ang);
+  ctx.clip();
+
+  const midR = (r0 + r1) * 0.5;
+  const mx = cx + Math.cos(p.ang) * midR;
+  const my = cy + Math.sin(p.ang) * midR;
+
+  if (p.estado === 'encendida') {
+    const im = imgs['ret_' + p.id];
+    if (im && im.complete) {
+      const side = r * 0.72;
+      ctx.drawImage(im, mx - side * 0.5, my - side * 0.45, side, side * 1.1);
+    }
+    // Oscurecimiento según tiempo gastado
+    const usado = 1.0 - p.timer;
+    if (usado > 0.01) {
+      ctx.fillStyle = `rgba(5,8,18,${0.55 * usado})`;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
+  } else {
+    const im = imgs[p.icono];
+    if (im && im.complete) {
+      const side = r * 0.50;
+      ctx.filter = p.estado === 'cargando' ? 'grayscale(90%) brightness(0.68)' : 'none';
+      ctx.drawImage(im, mx - side * 0.5, my - side * 0.5, side, side);
+      ctx.filter = 'none';
+    }
+  }
+  ctx.restore();
+
+  // Borde del gajo
+  slicePath(cx, cy, r0, r1, p.ang);
+  if (p.estado === 'encendida') {
+    ctx.strokeStyle = p.id === quien ? '#fde68a' : (p.id === con ? '#38bdf8' : 'rgba(253,230,138,0.55)');
+    ctx.lineWidth = (p.id === quien || p.id === con) ? 4 : 2.5;
+  } else if (p.estado === 'lista') {
+    ctx.strokeStyle = `rgba(253,230,138,${0.5 + 0.5 * pulso})`;
+    ctx.lineWidth = 3;
+    const fx = cx + Math.cos(p.ang) * (r * 0.76);
+    const fy = cy + Math.sin(p.ang) * (r * 0.76);
+    ctx.beginPath();
+    ctx.arc(fx, fy, 13, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(253,230,138,${0.4 + 0.35 * pulso})`;
+    ctx.fill();
+    ctx.fillStyle = '#1e1406';
+    ctx.font = 'bold 14px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.dir, fx, fy + 1);
+  } else {
+    ctx.strokeStyle = 'rgba(90,105,130,0.55)';
+    ctx.lineWidth = 1.6;
+  }
+  ctx.stroke();
+}
+
+function draw() {
+  const t = performance.now() * 0.004;
+  const pulso = 0.5 + 0.5 * Math.sin(t);
+  ctx.clearRect(0, 0, c.width, c.height);
+
+  const cx = 300, cy = 300, r = 250;
+
+  if (imgs.marco && imgs.marco.complete) {
+    ctx.drawImage(imgs.marco, cx - r * 1.06, cy - r * 1.06, r * 2.12, r * 2.12);
+  }
+
+  for (const p of PERSONAJES) drawSlice(cx, cy, r, p, pulso);
+
+  // 4.º gajo (abajo)
+  const a4 = Math.PI / 2;
+  slicePath(cx, cy, r * 0.25, r * 0.87, a4);
+  ctx.fillStyle = 'rgba(8,10,20,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(70,80,105,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  const m4x = cx, m4y = cy + r * 0.56;
+  if (cuartoModo !== 'candado' && imgs[cuartoModo] && imgs[cuartoModo].complete) {
+    const s = r * 0.50;
+    ctx.drawImage(imgs[cuartoModo], m4x - s * 0.5, m4y - s * 0.5, s, s);
+  } else {
+    ctx.fillStyle = 'rgba(180,190,210,0.65)';
+    ctx.font = 'bold 26px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🔒', m4x, m4y);
+  }
+
+  // Centro (lanzar)
+  const pq = PERSONAJES.find(x => x.id === quien && x.estado === 'encendida');
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.16, 0, Math.PI * 2);
+  ctx.fillStyle = '#0c1222';
+  ctx.fill();
+  ctx.strokeStyle = pq ? '#fde68a' : '#475569';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  if (pq && imgs[pq.icono] && imgs[pq.icono].complete) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.145, 0, Math.PI * 2);
+    ctx.clip();
+    const s = r * 0.30;
+    ctx.drawImage(imgs[pq.icono], cx - s * 0.5, cy - s * 0.5, s, s);
+    ctx.restore();
+    ctx.fillStyle = '#dbeafe';
+    ctx.font = 'bold 13px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✕', cx + r * 0.12, cy + r * 0.12);
+  }
+
+  requestAnimationFrame(draw);
+}
+
+c.onclick = e => {
+  const rect = c.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (c.width / rect.width) - 300;
+  const y = (e.clientY - rect.top) * (c.height / rect.height) - 300;
+  const d = Math.hypot(x, y);
+  if (d < 55) {
+    const pq = PERSONAJES.find(p => p.id === quien && p.estado === 'encendida');
+    if (pq) { pq.estado = 'cargando'; pq.adr = 0.1; quien = PERSONAJES.find(p => p.estado === 'encendida')?.id || ''; buildUI(); }
+    return;
+  }
+  if (d > 240) return;
+  let target = null;
+  if (Math.abs(x) > Math.abs(y)) target = x < 0 ? PERSONAJES[0] : PERSONAJES[2];
+  else if (y < 0) target = PERSONAJES[1];
+  if (!target) return;
+  if (target.estado === 'lista') { target.estado = 'encendida'; target.timer = 1.0; quien = target.id; }
+  else if (target.estado === 'encendida') {
+    if (quien === target.id) { quien = target.id; con = ''; }
+    else if (!quien) quien = target.id;
+    else con = target.id;
+  }
+  buildUI();
+};
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Probador de Controles — Odisea Dragón</title>
+<style>
+  :root {
+    --bg: #0f131c;
+    --panel: #171d2b;
+    --border: #2c3750;
+    --gold: #f0c96a;
+    --cyan: #58c7f3;
+    --green: #4ade80;
+    --pink: #f472b6;
+    --text: #e5ecf6;
+    --muted: #93a3bf;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 16px; background: #121722; border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 16px; color: var(--gold); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  select, button {
+    background: #1f2739; color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 11px; font-size: 13px; cursor: pointer;
+  }
+  button:hover { border-color: var(--gold); }
+  button.active { background: #2d3852; border-color: var(--gold); color: var(--gold); }
+  main { display: grid; grid-template-columns: 1fr 350px; gap: 12px; padding: 12px; flex: 1; }
+  @media (max-width: 1020px) { main { grid-template-columns: 1fr; } }
+  .stage-wrap {
+    position: relative; background: #0a0d14; border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; aspect-ratio: 16 / 9; width: 100%; max-height: 76vh;
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud-pills {
+    position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none;
+  }
+  .pill {
+    background: rgba(16, 20, 30, 0.88); border: 1px solid var(--border); border-radius: 999px;
+    padding: 4px 10px; font-size: 12px; color: var(--muted);
+  }
+  .pill.on { border-color: var(--gold); color: var(--gold); }
+  .pill.cyan { border-color: var(--cyan); color: var(--cyan); }
+  .pill.green { border-color: var(--green); color: var(--green); }
+  .sidebar { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+  }
+  .card h2 { margin: 0 0 8px 0; font-size: 14px; color: var(--gold); display: flex; justify-content: space-between; align-items: center; }
+  .remap-list { display: flex; flex-direction: column; gap: 6px; max-height: 310px; overflow-y: auto; }
+  .remap-row {
+    display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center;
+    background: #121723; padding: 6px 8px; border-radius: 8px; border: 1px solid #242d42; font-size: 12px;
+  }
+  .btn-badge {
+    text-align: center; font-weight: 700; color: var(--cyan); background: #1a2335;
+    border-radius: 6px; padding: 4px 6px; border: 1px solid #2e3b59;
+  }
+  .log {
+    height: 150px; overflow-y: auto; background: #0d111a; border: 1px solid #242d42; border-radius: 8px;
+    padding: 8px; font-family: Consolas, monospace; font-size: 12px; line-height: 1.45;
+  }
+  .log div { border-bottom: 1px solid rgba(255,255,255,0.04); padding: 2px 0; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  textarea {
+    width: 100%; height: 80px; margin-top: 8px; background: #0d111a; color: #b9e6ff;
+    border: 1px solid #242d42; border-radius: 8px; padding: 8px; font-family: Consolas, monospace; font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Probador de Controles — Odisea Dragón</h1>
+  <div class="toolbar">
+    <span id="gp-status" class="pill">Mando: desconectado (teclado o táctil)</span>
+    <label>Personaje:
+      <select id="char-select">
+        <option value="tobal">Tobal (Espada)</option>
+        <option value="ryo">Ryomi (Escudo)</option>
+        <option value="lian">Elian (Arco)</option>
+      </select>
+    </label>
+    <button id="btn-mode-touch" class="active">Mostrar HUD Táctil</button>
+    <button id="btn-reset">Restaurar botones</button>
+  </div>
+</header>
+
+<main>
+  <div class="stage-wrap">
+    <div class="hud-pills">
+      <div id="pill-char" class="pill on">Tobal</div>
+      <div id="pill-lock" class="pill">Lock-On: OFF</div>
+      <div id="pill-pag" class="pill">Pág: 1/2</div>
+      <div id="pill-move" class="pill">Estado: Libre</div>
+      <div id="pill-wheel" class="pill">Ruedas: Cerradas</div>
+    </div>
+    <canvas id="arena" width="1280" height="720"></canvas>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <h2>
+        <span>Cambiar botones del mando</span>
+        <button id="btn-export">Exportar JSON</button>
+      </h2>
+      <div class="hint" style="margin-bottom:8px;">
+        Teclado: <b>WASD</b> mover, <b>J</b> □, <b>K</b> △, <b>L</b> ○, <b>U</b> ✕, <b>Shift</b> R2, <b>E</b> R1, <b>Q</b> L1, <b>Tab</b> L3, <b>R</b> R3, <b>Ctrl</b> L2.
+      </div>
+      <div id="remap-list" class="remap-list"></div>
+      <textarea id="json-out" readonly placeholder="Pulsa Exportar JSON para copiar tu configuración..."></textarea>
+    </div>
+
+    <div class="card">
+      <h2><span>Registro de acciones</span><button id="btn-clear-log">Limpiar</button></h2>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const ACTIONS = [
+  { id: "lock_postura", label: "R2: Lock-On + Postura (sostenido)" },
+  { id: "esquivar_correr", label: "R1: Esquivar (rápido) / Correr (sostenido)" },
+  { id: "rotar_personaje_pag", label: "L1: Rotar personaje (+R2: rotar pág.)" },
+  { id: "guardia", label: "L2: Guardia / Defensa (sostenido)" },
+  { id: "rueda_ordenes", label: "L3: Rueda de Órdenes combinada (toggle)" },
+  { id: "rueda_astral", label: "R3: Rueda Astral (toggle)" },
+  { id: "ataque_cuadrado", label: "□ Ataque básico / Postura" },
+  { id: "ataque_triangulo", label: "△ Ataque fuerte / Pág. habilidades" },
+  { id: "habilidad_nv10", label: "○ Habilidad de combate Nv.10" },
+  { id: "accion_combo", label: "✕ Acción (recoger, hablar, combo)" },
+];
+
+const DEFAULT_MAP = {
+  "R2": "lock_postura",
+  "R1": "esquivar_correr",
+  "L1": "rotar_personaje_pag",
+  "L2": "guardia",
+  "L3": "rueda_ordenes",
+  "R3": "rueda_astral",
+  "□": "ataque_cuadrado",
+  "△": "ataque_triangulo",
+  "○": "habilidad_nv10",
+  "✕": "accion_combo",
+};
+
+const CHAR_SKILLS = {
+  tobal: {
+    name: "Tobal", color: "#58c7f3",
+    sq_ico: "atq_madera.png", tri_ico: "hab_fuerte.png", tri2_ico: "hab_uppercut.png",
+    circ_ico: "hab_circular.png", x_ico: "remate.png", tot_ico: "tot_leon.png",
+    nv10: "Corte circular", p1_tri: "Corte sónico", p2_tri: "Uppercut (Nv.15)", p1_sq: "Dos manos"
+  },
+  ryo: {
+    name: "Ryomi", color: "#f59e0b",
+    sq_ico: "atq_espada_ryo.png", tri_ico: "hab_bofetada.png", tri2_ico: "hab_provocar.png",
+    circ_ico: "hab_carga.png", x_ico: "remate_ryo.png", tot_ico: "tot_dragon_piedra.png",
+    nv10: "Embestida", p1_tri: "Lanzar escudo", p2_tri: "Provocar", p1_sq: "Estocada"
+  },
+  lian: {
+    name: "Elian", color: "#4ade80",
+    sq_ico: "atq_baston.png", tri_ico: "hab_disparo.png", tri2_ico: "hab_cadera.png",
+    circ_ico: "hab_area.png", x_ico: "remate_lian.png", tot_ico: "tot_lobo.png",
+    nv10: "Flecha de área", p1_tri: "Flecha precisa", p2_tri: "Tiro de impacto", p1_sq: "Flecha rápida"
+  },
+};
+
+// Preload real game icons
+const ICONS = {};
+function loadIcon(key, relPath) {
+  const img = new Image();
+  img.src = relPath;
+  ICONS[key] = img;
+}
+[
+  "atq_madera.png", "hab_fuerte.png", "hab_uppercut.png", "hab_circular.png", "remate.png", "tot_leon.png",
+  "atq_espada_ryo.png", "hab_bofetada.png", "hab_provocar.png", "hab_carga.png", "remate_ryo.png", "tot_dragon_piedra.png",
+  "atq_baston.png", "hab_disparo.png", "hab_cadera.png", "hab_area.png", "remate_lian.png", "tot_lobo.png",
+  "hab_bloqueo.png", "correr.png", "hab_esquiva.png"
+].forEach(n => loadIcon(n, `../assets/ui/iconos/${n}`));
+loadIcon("libro.webp", "../assets/ui/menu_libro_hermes/libro.webp");
+loadIcon("cinturon", "../assets/ui/hud_estilos/cinturon/barra_objetos_aprobada.png");
+loadIcon("esp_tobal", "../assets/ui/hud_estilos/espada_gemas/espada_fuego.png");
+loadIcon("esp_ryo", "../assets/ui/hud_estilos/escudo_posturas/escudo.png");
+loadIcon("esp_lian", "../assets/ui/hud_estilos/carcaj_flechas/carcaj_vacio.png");
+
+let buttonMap = JSON.parse(localStorage.getItem("odisea_btn_map") || "null") || { ...DEFAULT_MAP };
+let showTouch = true;
+let activeChar = "tobal";
+const chars = ["tobal", "ryo", "lian"];
+
+const state = {
+  x: 640, y: 400, facing: -Math.PI / 2,
+  lockOn: false, lockTactil: false, targetIdx: 0,
+  pagina: 0,
+  running: false, dodging: 0, guarding: false, attacking: 0, attackLabel: "",
+  ordersOpen: false, astralOpen: false,
+  comboActive: false, comboStep: 0, comboSeq: ["□", "△", "○"],
+  r1DownTime: -1, r1WasRunning: false,
+  touchRunTime: -1, touchRunActive: false,
+  joyActive: false, joyVec: { x: 0, y: 0 },
+};
+
+const targets = [
+  { name: "Blanco A", x: 430, y: 200 },
+  { name: "Blanco B", x: 640, y: 155 },
+  { name: "Blanco C", x: 850, y: 205 },
+];
+
+const logEl = document.getElementById("log");
+function addLog(msg, color = "#dbeafe") {
+  const d = document.createElement("div");
+  d.style.color = color;
+  d.textContent = `[${new Date().toLocaleTimeString().slice(0, 8)}] ${msg}`;
+  logEl.prepend(d);
+  while (logEl.children.length > 40) logEl.removeChild(logEl.lastChild);
+}
+
+const remapList = document.getElementById("remap-list");
+function renderRemap() {
+  remapList.innerHTML = "";
+  for (const [btn, actId] of Object.entries(buttonMap)) {
+    const row = document.createElement("div");
+    row.className = "remap-row";
+    const b = document.createElement("div");
+    b.className = "btn-badge";
+    b.textContent = btn;
+    const sel = document.createElement("select");
+    for (const a of ACTIONS) {
+      const opt = document.createElement("option");
+      opt.value = a.id;
+      opt.textContent = a.label;
+      if (a.id === actId) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    sel.onchange = () => {
+      buttonMap[btn] = sel.value;
+      localStorage.setItem("odisea_btn_map", JSON.stringify(buttonMap));
+      addLog(`Botón ${btn} → ${sel.options[sel.selectedIndex].text}`, "#f0c96a");
+    };
+    row.append(b, sel);
+    remapList.appendChild(row);
+  }
+}
+renderRemap();
+
+document.getElementById("btn-reset").onclick = () => {
+  buttonMap = { ...DEFAULT_MAP };
+  localStorage.setItem("odisea_btn_map", JSON.stringify(buttonMap));
+  renderRemap();
+  addLog("Botones restaurados.", "#f0c96a");
+};
+document.getElementById("btn-export").onclick = () => {
+  document.getElementById("json-out").value = JSON.stringify(buttonMap, null, 2);
+};
+document.getElementById("btn-clear-log").onclick = () => { logEl.innerHTML = ""; };
+document.getElementById("char-select").onchange = (e) => {
+  activeChar = e.target.value;
+  addLog(`Personaje: ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
+};
+document.getElementById("btn-mode-touch").onclick = (e) => {
+  showTouch = !showTouch;
+  e.target.classList.toggle("active", showTouch);
+  e.target.textContent = showTouch ? "Mostrar HUD Táctil" : "Solo Arena (Sin Táctil)";
+};
+
+function isActionHeld(actionId, heldButtons) {
+  for (const [btn, mapped] of Object.entries(buttonMap)) {
+    if (mapped === actionId && heldButtons[btn]) return true;
+  }
+  return false;
+}
+
+function triggerPress(btnName) {
+  const act = buttonMap[btnName];
+  if (!act) return;
+
+  if (state.comboActive && ["ataque_cuadrado", "ataque_triangulo", "habilidad_nv10"].includes(act)) {
+    const sym = act === "ataque_cuadrado" ? "□" : (act === "ataque_triangulo" ? "△" : "○");
+    const expected = state.comboSeq[state.comboStep];
+    if (sym === expected) {
+      addLog(`¡QTE Combo acertado (${sym})! Paso ${state.comboStep + 1}/3`, "#4ade80");
+      state.comboStep++;
+      state.attacking = 0.25; state.attackLabel = `Combo ${sym}`;
+      if (state.comboStep >= state.comboSeq.length) {
+        state.comboActive = false;
+        addLog("¡REMATE FINAL COMPLETADO!", "#f0c96a");
+      }
+    } else {
+      addLog(`QTE fallado: pulsaste ${sym} (pedía ${expected})`, "#f87171");
+      state.comboActive = false;
+    }
+    return;
+  }
+
+  switch (act) {
+    case "rueda_ordenes":
+      state.ordersOpen = !state.ordersOpen;
+      if (state.ordersOpen) state.astralOpen = false;
+      addLog(`Rueda de Órdenes: ${state.ordersOpen ? "ABIERTA" : "CERRADA"}`, "#f0c96a");
+      break;
+    case "rueda_astral":
+      state.astralOpen = !state.astralOpen;
+      if (state.astralOpen) state.ordersOpen = false;
+      addLog(`Rueda Astral: ${state.astralOpen ? "ABIERTA" : "CERRADA"}`, "#c084fc");
+      break;
+    case "rotar_personaje_pag":
+      if (state.lockOn) {
+        state.pagina = 1 - state.pagina;
+        addLog(`R2 + L1 → Página de habilidades: ${state.pagina + 1}/2`, "#f0c96a");
+      } else {
+        const idx = (chars.indexOf(activeChar) + 1) % chars.length;
+        activeChar = chars[idx];
+        document.getElementById("char-select").value = activeChar;
+        addLog(`L1 → Personaje: ${CHAR_SKILLS[activeChar].name}`, CHAR_SKILLS[activeChar].color);
+      }
+      break;
+    case "ataque_cuadrado": {
+      const sk = CHAR_SKILLS[activeChar];
+      const lbl = state.lockOn ? sk.p1_sq : "Ataque básico";
+      state.attacking = 0.28; state.attackLabel = lbl;
+      addLog(`□ → ${lbl}`, "#93c5fd");
+      break;
+    }
+    case "ataque_triangulo": {
+      const sk = CHAR_SKILLS[activeChar];
+      const lbl = !state.lockOn ? "Ataque fuerte" : (state.pagina === 0 ? sk.p1_tri : sk.p2_tri);
+      state.attacking = 0.34; state.attackLabel = lbl;
+      addLog(`△ → ${lbl}`, "#fbbf24");
+      break;
+    }
+    case "habilidad_nv10": {
+      const sk = CHAR_SKILLS[activeChar];
+      state.attacking = 0.42; state.attackLabel = sk.nv10;
+      addLog(`○ (Nv.10) → ${sk.nv10}`, "#f472b6");
+      break;
+    }
+    case "accion_combo":
+      state.comboActive = true; state.comboStep = 0;
+      addLog(`✕ → Acción / Combo (${state.comboSeq.join(" → ")})`, "#f0c96a");
+      break;
+  }
+}
+
+const keys = {};
+const prevHeld = {};
+window.addEventListener("keydown", (e) => { if (!e.repeat) keys[e.code] = true; });
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+function readInputs(dt) {
+  const held = {};
+  let mx = state.joyVec.x, my = state.joyVec.y, rx = 0;
+
+  if (keys["KeyA"]) mx -= 1;
+  if (keys["KeyD"]) mx += 1;
+  if (keys["KeyW"]) my -= 1;
+  if (keys["KeyS"]) my += 1;
+  if (keys["ArrowLeft"]) rx -= 1;
+  if (keys["ArrowRight"]) rx += 1;
+  if (keys["ShiftLeft"] || keys["ShiftRight"]) held["R2"] = true;
+  if (keys["KeyE"]) held["R1"] = true;
+  if (keys["KeyQ"]) held["L1"] = true;
+  if (keys["ControlLeft"]) held["L2"] = true;
+  if (keys["Tab"]) held["L3"] = true;
+  if (keys["KeyR"]) held["R3"] = true;
+  if (keys["KeyJ"]) held["□"] = true;
+  if (keys["KeyK"]) held["△"] = true;
+  if (keys["KeyL"]) held["○"] = true;
+  if (keys["KeyU"]) held["✕"] = true;
+
+  const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+  const gp = Array.from(gps).find(g => g && g.connected);
+  const gpPill = document.getElementById("gp-status");
+  if (gp) {
+    gpPill.textContent = `Mando: ${gp.id.slice(0, 26)}`;
+    gpPill.classList.add("green");
+    if (Math.abs(gp.axes[0]) > 0.2) mx += gp.axes[0];
+    if (Math.abs(gp.axes[1]) > 0.2) my += gp.axes[1];
+    if (Math.abs(gp.axes[2]) > 0.45) rx = gp.axes[2];
+    if (gp.buttons[7]?.pressed || (gp.buttons[7]?.value || 0) > 0.4) held["R2"] = true;
+    if (gp.buttons[5]?.pressed) held["R1"] = true;
+    if (gp.buttons[4]?.pressed) held["L1"] = true;
+    if (gp.buttons[6]?.pressed || (gp.buttons[6]?.value || 0) > 0.4) held["L2"] = true;
+    if (gp.buttons[10]?.pressed) held["L3"] = true;
+    if (gp.buttons[11]?.pressed) held["R3"] = true;
+    if (gp.buttons[2]?.pressed) held["□"] = true;
+    if (gp.buttons[3]?.pressed) held["△"] = true;
+    if (gp.buttons[1]?.pressed) held["○"] = true;
+    if (gp.buttons[0]?.pressed) held["✕"] = true;
+  } else {
+    gpPill.textContent = "Mando: desconectado (teclado o táctil)";
+    gpPill.classList.remove("green");
+  }
+
+  for (const btn of Object.keys(buttonMap)) {
+    if (held[btn] && !prevHeld[btn]) triggerPress(btn);
+    prevHeld[btn] = !!held[btn];
+  }
+
+  const lockHeld = isActionHeld("lock_postura", held);
+  if (lockHeld !== state.lockOn && !state.lockTactil) {
+    state.lockOn = lockHeld;
+    if (!state.lockOn) state.pagina = 0;
+    addLog(`R2 → Lock-On + Postura ${state.lockOn ? "ON" : "OFF"}`, "#58c7f3");
+  }
+  if (state.lockTactil) state.lockOn = true;
+
+  if (state.lockOn && Math.abs(rx) > 0.6 && !prevHeld["_rx"]) {
+    state.targetIdx = (state.targetIdx + (rx > 0 ? 1 : targets.length - 1)) % targets.length;
+    addLog(`Lock-On → ${targets[state.targetIdx].name}`, "#58c7f3");
+  }
+  prevHeld["_rx"] = Math.abs(rx) > 0.6;
+
+  const r1Held = isActionHeld("esquivar_correr", held);
+  if (r1Held) {
+    if (state.r1DownTime < 0) { state.r1DownTime = 0; state.r1WasRunning = false; }
+    else state.r1DownTime += dt;
+    if (state.r1DownTime >= 0.28) {
+      if (!state.r1WasRunning) addLog("Corriendo (sostenido)", "#4ade80");
+      state.r1WasRunning = true; state.running = true;
+    }
+  } else if (state.r1DownTime >= 0) {
+    if (state.r1DownTime < 0.28) {
+      state.dodging = 0.26; addLog("¡Esquiva rápida!", "#4ade80");
+    }
+    state.r1DownTime = -1; state.running = false;
+  }
+
+  state.guarding = isActionHeld("guardia", held) || state.touchGuard;
+
+  const len = Math.hypot(mx, my);
+  if (len > 0.15) {
+    const nx = mx / Math.max(1, len), ny = my / Math.max(1, len);
+    const spd = (state.running || state.touchRunActive ? 420 : 220) * (state.dodging > 0 ? 1.8 : 1.0);
+    state.x = Math.max(180, Math.min(1100, state.x + nx * spd * dt));
+    state.y = Math.max(110, Math.min(540, state.y + ny * spd * dt));
+    state.facing = Math.atan2(ny, nx);
+  }
+}
+
+// Exact design-space layout matching controles_tactiles.gd (1280 x 720)
+const canvas = document.getElementById("arena");
+const ctx = canvas.getContext("2d");
+const JOY_CENTER = { x: 112, y: 585, r: 98 };
+
+function getTouchButtons() {
+  const sk = CHAR_SKILLS[activeChar];
+  return [
+    { id: "□", x: 1002, y: 507, r: 34, ico: sk.sq_ico, col: "#60a5fa", sub: "□" },
+    { id: "△", x: 1105, y: 442, r: 34, ico: state.lockOn && state.pagina === 1 ? sk.tri2_ico : sk.tri_ico, col: "#fbbf24", sub: "△" },
+    { id: "○", x: 1208, y: 635, r: 34, ico: sk.circ_ico, col: "#f472b6", sub: "○" },
+    { id: "✕", x: 1013, y: 635, r: 34, ico: sk.x_ico, col: "#e5e7eb", sub: "✕" },
+    { id: "TOUCH_LOCK", x: 1105, y: 566, r: 34, vec: "objetivo", col: state.lockTactil ? "#f0c96a" : "#58c7f3", sub: "Lock" },
+    { id: "TOUCH_SWITCH", x: 68, y: 430, r: 44, vec: "cambiar", col: "#f0c96a", sub: "Blanco" },
+    { id: "TOUCH_GUARD", x: 304, y: 648, r: 46, ico: "hab_bloqueo.png", col: "#60a5fa", sub: "Guardia" },
+    { id: "TOUCH_DODGE", x: 1237, y: 673, r: 44, ico: "correr.png", col: "#4ade80", sub: "Esquiva" },
+    { id: "TOUCH_ASTRAL", x: 1236, y: 421, r: 40, ico: sk.tot_ico, col: "#c084fc", sub: "Astral" },
+    { id: "TOUCH_LIBRO", x: 1226, y: 205, r: 30, ico: "libro.webp", col: "#e5e7eb", sub: "Libro" },
+    { id: "TOUCH_PAUSA", x: 1244, y: 44, r: 28, vec: "pausa", col: "#94a3b8", sub: "Pausa" },
+  ];
+}
+
+function toCanvasCoords(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (1280 / r.width), y: (e.clientY - r.top) * (720 / r.height) };
+}
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (!showTouch) return;
+  const p = toCanvasCoords(e);
+  if (Math.hypot(p.x - JOY_CENTER.x, p.y - JOY_CENTER.y) <= JOY_CENTER.r * 1.15) {
+    state.joyActive = true;
+    updateJoy(p);
+    return;
+  }
+  for (const b of getTouchButtons()) {
+    if (Math.hypot(p.x - b.x, p.y - b.y) <= b.r * 1.2) {
+      if (b.id === "TOUCH_LOCK") {
+        state.lockTactil = !state.lockTactil;
+        state.lockOn = state.lockTactil;
+        addLog(`Táctil centro → Lock-On ${state.lockTactil ? "ON" : "OFF"} (rueda fija)`, "#58c7f3");
+      } else if (b.id === "TOUCH_SWITCH") {
+        state.targetIdx = (state.targetIdx + 1) % targets.length;
+        addLog(`Táctil cambio → Blanco: ${targets[state.targetIdx].name}`, "#f0c96a");
+      } else if (b.id === "TOUCH_DODGE") {
+        state.touchRunTime = 0; state.touchRunActive = false;
+      } else if (b.id === "TOUCH_GUARD") {
+        state.touchGuard = true;
+      } else if (b.id === "TOUCH_ASTRAL") {
+        state.astralOpen = !state.astralOpen;
+        addLog(`Táctil Astral → ${state.astralOpen ? "ABIERTA" : "CERRADA"}`, "#c084fc");
+      } else if (b.id === "TOUCH_LIBRO") {
+        addLog("Táctil Libro pulsado", "#f0c96a");
+      } else {
+        triggerPress(b.id);
+      }
+      return;
+    }
+  }
+});
+
+function updateJoy(p) {
+  const dx = p.x - JOY_CENTER.x, dy = p.y - JOY_CENTER.y;
+  const d = Math.hypot(dx, dy);
+  const k = d > JOY_CENTER.r ? JOY_CENTER.r / d : 1;
+  state.joyVec = { x: (dx * k) / JOY_CENTER.r, y: (dy * k) / JOY_CENTER.r };
+}
+
+canvas.addEventListener("pointermove", (e) => {
+  if (state.joyActive) updateJoy(toCanvasCoords(e));
+});
+
+window.addEventListener("pointerup", () => {
+  state.joyActive = false;
+  state.joyVec = { x: 0, y: 0 };
+  state.touchGuard = false;
+  if (state.touchRunTime >= 0) {
+    if (state.touchRunTime < 0.28) {
+      state.dodging = 0.26; addLog("Táctil → ¡Esquiva rápida!", "#4ade80");
+    }
+    state.touchRunTime = -1; state.touchRunActive = false;
+  }
+});
+
+function drawVectorIcon(type, x, y, r, col) {
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5;
+  if (type === "objetivo") {
+    ctx.beginPath(); ctx.arc(x, y, r * 0.48, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.72, y); ctx.lineTo(x + r * 0.72, y);
+    ctx.moveTo(x, y - r * 0.72); ctx.lineTo(x, y + r * 0.72);
+    ctx.stroke();
+  } else if (type === "cambiar") {
+    ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0.3, Math.PI - 0.3); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.5, Math.PI + 0.3, Math.PI * 2 - 0.3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + r * 0.46, y + 2); ctx.lineTo(x + r * 0.62, y - 5); ctx.lineTo(x + r * 0.30, y - 4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - r * 0.46, y - 2); ctx.lineTo(x - r * 0.62, y + 5); ctx.lineTo(x - r * 0.30, y + 4); ctx.fill();
+  } else if (type === "pausa") {
+    ctx.fillRect(x - r * 0.34, y - r * 0.42, r * 0.22, r * 0.84);
+    ctx.fillRect(x + r * 0.12, y - r * 0.42, r * 0.22, r * 0.84);
+  }
+  ctx.restore();
+}
+
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+
+  readInputs(dt);
+  if (state.dodging > 0) state.dodging = Math.max(0, state.dodging - dt);
+  if (state.attacking > 0) state.attacking = Math.max(0, state.attacking - dt);
+  if (state.touchRunTime >= 0) {
+    state.touchRunTime += dt;
+    if (state.touchRunTime >= 0.28) state.touchRunActive = true;
+  }
+
+  const sk = CHAR_SKILLS[activeChar];
+  document.getElementById("pill-char").textContent = sk.name;
+  const pLock = document.getElementById("pill-lock");
+  pLock.textContent = `Lock-On: ${state.lockOn ? targets[state.targetIdx].name : "OFF"}`;
+  pLock.className = "pill" + (state.lockOn ? " cyan" : "");
+  document.getElementById("pill-pag").textContent = `Pág: ${state.pagina + 1}/2`;
+  const pMove = document.getElementById("pill-move");
+  pMove.textContent = state.dodging > 0 ? "Esquivando" : (state.running || state.touchRunActive ? "Corriendo" : (state.guarding ? "En guardia" : (state.attacking > 0 ? state.attackLabel : "Libre")));
+  pMove.className = "pill" + (state.dodging > 0 || state.running || state.touchRunActive ? " green" : "");
+  const pWheel = document.getElementById("pill-wheel");
+  pWheel.textContent = state.astralOpen ? "Rueda Astral ABIERTA" : (state.ordersOpen ? "Órdenes Combinadas ABIERTA" : (state.comboActive ? `Combo QTE: ${state.comboSeq[state.comboStep]}` : "Ruedas: Cerradas"));
+  pWheel.className = "pill" + (state.astralOpen || state.ordersOpen || state.comboActive ? " on" : "");
+
+  ctx.clearRect(0, 0, 1280, 720);
+  ctx.strokeStyle = "#1e273b"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(640, 340, 240, 0, Math.PI * 2); ctx.stroke();
+
+  targets.forEach((tg, i) => {
+    const locked = state.lockOn && state.targetIdx === i;
+    ctx.strokeStyle = locked ? "#f0c96a" : "#334155";
+    ctx.lineWidth = locked ? 3 : 1.5;
+    ctx.beginPath(); ctx.arc(tg.x, tg.y, locked ? 22 : 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = locked ? "#f0c96a" : "#64748b";
+    ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(tg.name, tg.x, tg.y - 26);
+  });
+
+  if (state.lockOn) {
+    const tg = targets[state.targetIdx];
+    ctx.strokeStyle = "rgba(88, 199, 243, 0.35)";
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(state.x, state.y); ctx.lineTo(tg.x, tg.y); ctx.stroke();
+    ctx.setLineDash([]);
+    state.facing = Math.atan2(tg.y - state.y, tg.x - state.x);
+  }
+
+  ctx.fillStyle = state.dodging > 0 ? "#4ade80" : sk.color;
+  ctx.beginPath(); ctx.arc(state.x, state.y, state.dodging > 0 ? 18 : 22, 0, Math.PI * 2); ctx.fill();
+  if (state.guarding) {
+    ctx.strokeStyle = "#60a5fa"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(state.x, state.y, 28, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(state.x, state.y); ctx.lineTo(state.x + Math.cos(state.facing) * 32, state.y + Math.sin(state.facing) * 32); ctx.stroke();
+
+  if (state.attacking > 0) {
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(state.attackLabel, state.x, state.y - 34);
+  }
+
+  if (state.comboActive) {
+    ctx.fillStyle = "rgba(15, 19, 28, 0.9)";
+    ctx.fillRect(520, 245, 240, 54);
+    ctx.strokeStyle = "#f0c96a"; ctx.strokeRect(520, 245, 240, 54);
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(`¡COMBO QTE! Pulsa: ${state.comboSeq[state.comboStep]}`, 640, 278);
+  }
+
+  if (showTouch) {
+    // Tarjetas de grupo (activoCard 178,74 | compa1 382,76 | compa2 484,76)
+    const cards = [
+      { x: 178, y: 74, w: 220, h: 56, label: sk.name, col: sk.color },
+      { x: 382, y: 76, w: 94, h: 42, label: "Compa 1", col: "#64748b" },
+      { x: 484, y: 76, w: 94, h: 42, label: "Compa 2", col: "#64748b" },
+    ];
+    for (const c of cards) {
+      ctx.fillStyle = "rgba(18, 23, 35, 0.72)";
+      ctx.strokeStyle = c.col; ctx.lineWidth = 1.5;
+      ctx.fillRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
+      ctx.strokeRect(c.x - c.w / 2, c.y - c.h / 2, c.w, c.h);
+      ctx.fillStyle = "#e5ecf6"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(c.label, c.x, c.y + 4);
+    }
+
+    // Arma especial (90, 241)
+    const espImg = ICONS[`esp_${activeChar}`];
+    if (espImg && espImg.complete && espImg.naturalWidth) {
+      ctx.drawImage(espImg, 90 - 52, 241 - 52, 104, 104);
+    }
+
+    // Minimapa (1164, 88)
+    ctx.fillStyle = "rgba(15, 20, 32, 0.68)";
+    ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(1164, 88, 56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f0c96a"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Mapa", 1164, 92);
+
+    // Cinturon de objetos abajo al centro (765, 682)
+    const cint = ICONS["cinturon"];
+    if (cint && cint.complete && cint.naturalWidth) {
+      ctx.globalAlpha = 0.88;
+      ctx.drawImage(cint, 765 - 190, 682 - 36, 380, 72);
+      ctx.globalAlpha = 1.0;
+    }
+
+    // Joystick (112, 585, r=98)
+    ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(JOY_CENTER.x, JOY_CENTER.y, JOY_CENTER.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.beginPath();
+    ctx.arc(JOY_CENTER.x + state.joyVec.x * (JOY_CENTER.r * 0.6), JOY_CENTER.y + state.joyVec.y * (JOY_CENTER.r * 0.6), 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rueda derecha fondo
+    ctx.strokeStyle = "rgba(240, 201, 106, 0.28)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(1105, 566, 128, 0, Math.PI * 2); ctx.stroke();
+
+    for (const b of getTouchButtons()) {
+      ctx.fillStyle = "rgba(15, 19, 30, 0.86)";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = b.col; ctx.lineWidth = 2.5; ctx.stroke();
+
+      const img = b.ico ? ICONS[b.ico] : null;
+      if (img && img.complete && img.naturalWidth) {
+        const s = b.r * 1.38;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r - 3, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(img, b.x - s / 2, b.y - s / 2, s, s);
+        ctx.restore();
+      } else if (b.vec) {
+        drawVectorIcon(b.vec, b.x, b.y, b.r * 0.72, b.col);
+      }
+
+      ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(b.sub, b.x, b.y + b.r + 13);
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

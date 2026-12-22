@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medidor de Escala (alto_ref) — Odisea Dragon</title>
+<style>
+  :root { --bg:#1a1c23; --panel:#252834; --text:#ececf2; --muted:#9aa0b2; --accent:#e0a33a; --line:#3a3e4f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; padding:16px; }
+  h1 { font-size:18px; margin:0 0 6px; }
+  .sub { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; background:var(--panel); padding:10px 14px; border-radius:10px; border:1px solid var(--line); margin-bottom:16px; }
+  .bar label { color:var(--muted); display:flex; gap:6px; align-items:center; font-size:13px; }
+  .bar select, .bar button, .bar input[type=number] { background:#343848; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 9px; font:inherit; }
+  .bar button { cursor:pointer; }
+  .bar button.on, .bar button.primary { background:var(--accent); color:#1a1c23; font-weight:600; border-color:var(--accent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .card-head b { font-size:14px; color:var(--accent); }
+  .card-head small { color:var(--muted); }
+  canvas { display:block; width:100%; height:auto; background:#14161c; border-radius:6px; image-rendering:pixelated; }
+  .ctrl { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13px; color:var(--muted); }
+  .ctrl input[type=range] { flex:1; }
+  .ctrl input[type=number] { width:64px; background:#1a1c23; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:4px 6px; text-align:center; font:inherit; }
+  .ctrl button { background:#343848; color:var(--text); border:0; border-radius:5px; padding:4px 8px; cursor:pointer; font-size:12px; }
+</style>
+</head>
+<body>
+<h1>Medidor de Escala a Mano (<code>alto_ref</code>)</h1>
+<p class="sub">Usa la misma fórmula de Godot (<code>pixel_size = altura / alto_ref</code>): bajar <code>alto_ref</code> hace más grande al personaje. Ajusta cada dirección comparando con la referencia sobre la misma línea de suelo y la regla de altura.</p>
+<div class="bar">
+  <label>Personaje
+    <select id="selChar">
+      <option value="tobal" selected>Tobal</option>
+      <option value="ryo">Ryomi (ryo)</option>
+      <option value="lian">Elian (lian)</option>
+      <option value="jimmy">Jimmy</option>
+    </select>
+  </label>
+  <label>Referencia
+    <select id="selRef">
+      <option value="quieto" selected>quieto (misma dir.)</option>
+      <option value="caminar_frente">caminar_frente</option>
+      <option value="quieto_frente">quieto_frente</option>
+    </select>
+  </label>
+  <label>Medir
+    <select id="selAct">
+      <option value="caminar" selected>caminar</option>
+      <option value="correr">correr</option>
+      <option value="quieto">quieto</option>
+      <option value="quieto_ocio">quieto_ocio (ocio)</option>
+    </select>
+  </label>
+  <button id="btnMode" class="on">Modo: Superpuesto (fantasma)</button>
+  <button id="btnPlay">Pausa</button>
+  <label>Regla cabeza <input id="ruler" type="range" min="40" max="240" value="108"><b id="rulerV">108 px</b></label>
+  <button id="btnSave" style="background:#1b5e3a;border-color:#2ea043;color:#fff;font-weight:600">Guardar alturas</button>
+  <button id="btnLinkDir" title="Opcional: conecta rpg-godot/assets/sprites para escribir directo en los anim.json">Conectar sprites/</button>
+  <button id="btnCopy" class="primary">Copiar alto_ref JSON</button>
+  <button id="btnCopyAll">Copiar todo JSON</button>
+  <button id="btnResetAll" title="Descartar cambios guardados en el navegador y volver a los valores del proyecto">Restaurar iniciales</button>
+  <span id="saveStatus" style="font-size:12px;color:#7ee787"></span>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+const BASE = "../assets/sprites/";
+const DIRS = ["frente","frente_derecha","derecha","espalda_derecha","espalda","espalda_izquierda","izquierda","frente_izquierda"];
+const PATHS = { tobal:"tobal/base", ryo:"ryo/base", lian:"lian/base", jimmy:"jimmy/base" };
+const INIT_ALTO = {
+  "tobal": {"quieto": {"frente": 216, "frente_derecha": 220, "derecha": 219, "espalda_derecha": 215, "espalda": 218, "espalda_izquierda": 218, "izquierda": 220, "frente_izquierda": 222}, "caminar": {"frente": 220, "frente_derecha": 197, "derecha": 197, "espalda_derecha": 198, "espalda": 202, "espalda_izquierda": 196, "izquierda": 195, "frente_izquierda": 197}, "correr": {"frente": 242, "frente_derecha": 234, "derecha": 231, "espalda_derecha": 241, "espalda": 250, "espalda_izquierda": 243, "izquierda": 232, "frente_izquierda": 232}, "quieto_ocio": {"frente": 194, "frente_derecha": 203, "derecha": 198, "espalda_derecha": 205, "espalda": 199, "espalda_izquierda": 198, "izquierda": 196, "frente_izquierda": 201}},
+  "ryo":   {"quieto": {"frente": 244, "frente_derecha": 250, "derecha": 237, "espalda_derecha": 232, "espalda": 218, "espalda_izquierda": 232, "izquierda": 237, "frente_izquierda": 250}, "caminar": {"frente": 243, "frente_derecha": 248, "derecha": 243, "espalda_derecha": 236, "espalda": 234, "espalda_izquierda": 237, "izquierda": 242, "frente_izquierda": 248}, "correr": {"frente": 243, "frente_derecha": 248, "derecha": 243, "espalda_derecha": 236, "espalda": 234, "espalda_izquierda": 237, "izquierda": 242, "frente_izquierda": 248}, "quieto_ocio": {"frente": 190, "frente_derecha": 196, "derecha": 198, "espalda_derecha": 201, "espalda": 204, "espalda_izquierda": 202, "izquierda": 202, "frente_izquierda": 197}},
+  "lian":  {"quieto": {"frente": 251, "frente_derecha": 256, "derecha": 255, "espalda_derecha": 252, "espalda": 251, "espalda_izquierda": 252, "izquierda": 254, "frente_izquierda": 256}, "caminar": {"frente": 252, "frente_derecha": 253, "derecha": 256, "espalda_derecha": 251, "espalda": 252, "espalda_izquierda": 251, "izquierda": 256, "frente_izquierda": 253}, "correr": {"frente": 252, "frente_derecha": 253, "derecha": 256, "espalda_derecha": 251, "espalda": 252, "espalda_izquierda": 251, "izquierda": 256, "frente_izquierda": 253}, "quieto_ocio": {"frente": 210, "frente_derecha": 210, "derecha": 210, "espalda_derecha": 210, "espalda": 210, "espalda_izquierda": 210, "izquierda": 210, "frente_izquierda": 210}},
+  "jimmy": {"quieto": {"frente": 107, "frente_derecha": 111, "derecha": 106, "espalda_derecha": 110, "espalda": 107, "espalda_izquierda": 110, "izquierda": 106, "frente_izquierda": 111}, "caminar": {"frente": 110, "frente_derecha": 112, "derecha": 110, "espalda_derecha": 110, "espalda": 112, "espalda_izquierda": 116, "izquierda": 111, "frente_izquierda": 107}, "correr": {"frente": 113, "frente_derecha": 109, "derecha": 111, "espalda_derecha": 116, "espalda": 124, "espalda_izquierda": 116, "izquierda": 111, "frente_izquierda": 110}}
+};
+const STORAGE_KEY = "odisea_medidor_escala_v1";
+function loadSavedData(){
+  const base = JSON.parse(JSON.stringify(INIT_ALTO));
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return base;
+    const saved = JSON.parse(raw);
+    for(const ch of Object.keys(base)){
+      if(!saved[ch]) continue;
+      for(const act of Object.keys(base[ch])){
+        if(!saved[ch][act]) continue;
+        for(const d of DIRS){
+          if(typeof saved[ch][act][d] === "number") base[ch][act][d] = saved[ch][act][d];
+        }
+      }
+    }
+  }catch{}
+  return base;
+}
+let data = loadSavedData();
+let spritesDirHandle = null;
+function saveToStorage(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch{}
+}
+const imgs = {}, footCache = {};
+function loadSheet(src){
+  if(!imgs[src]){ const im=new Image(); im.src=src; imgs[src]=im; }
+  return imgs[src];
+}
+function frameSize(cid, act){
+  if(cid==="jimmy") return {fw:128, fh:128};
+  if(cid==="tobal" && act==="caminar") return {fw:256, fh:272};
+  return {fw:256, fh:256};
+}
+function measureBottom(im, fw, fh){
+  const key = im.src;
+  if(footCache[key] !== undefined) return footCache[key];
+  const cv=document.createElement("canvas"); cv.width=fw; cv.height=fh;
+  const ctx=cv.getContext("2d"); ctx.drawImage(im,0,0,fw,fh,0,0,fw,fh);
+  try{
+    const px=ctx.getImageData(0,0,fw,fh).data;
+    for(let y=fh-1;y>=0;y--){
+      for(let x=0;x<fw;x++){
+        if(px[(y*fw+x)*4+3] > 20){ footCache[key]=y+1; return y+1; }
+      }
+    }
+  }catch{}
+  footCache[key]=fh; return fh;
+}
+
+let state = { char:"tobal", ref:"quieto", act:"caminar", overlay:true, playing:true, rulerY:108, fi:0, acc:0 };
+const cards = [];
+
+function build(){
+  const root = document.getElementById("grid"); root.innerHTML=""; cards.length=0;
+  if(!data[state.char][state.act]){
+    root.innerHTML=`<p style="color:var(--muted)">${state.char} no tiene ${state.act}</p>`;
+    return;
+  }
+  for(const d of DIRS){
+    const card=document.createElement("div"); card.className="card";
+    const head=document.createElement("div"); head.className="card-head";
+    const val = data[state.char][state.act][d];
+    head.innerHTML=`<b>${d}</b><small data-k="pct">100%</small>`;
+    const cv=document.createElement("canvas"); cv.width=320; cv.height=280;
+    const ctrl=document.createElement("div"); ctrl.className="ctrl";
+    ctrl.innerHTML=`<span>alto_ref</span><input type="range" min="100" max="300" value="${val}"><input type="number" min="80" max="320" value="${val}"><button data-k="rst">Reset</button>`;
+    const rng=ctrl.querySelector('input[type="range"]'), num=ctrl.querySelector('input[type="number"]'), rst=ctrl.querySelector('[data-k="rst"]');
+    const pct=head.querySelector('[data-k="pct"]');
+    const updateVal = v => {
+      v=Math.max(80,Math.min(320,Math.round(v)||200));
+      data[state.char][state.act][d]=v; rng.value=v; num.value=v;
+      saveToStorage();
+      const orig=INIT_ALTO[state.char][state.act][d];
+      pct.textContent = `${Math.round((orig/v)*100)}% vs actual`;
+    };
+    rng.oninput=e=>updateVal(+e.target.value);
+    num.onchange=e=>updateVal(+e.target.value);
+    rst.onclick=()=>updateVal(INIT_ALTO[state.char][state.act][d]);
+    card.append(head,cv,ctrl); root.append(card);
+    cards.push({d,cv,rng,num,pct});
+  }
+}
+
+const TARGET_M_PX = 200; // 1.5m dibujados como 200px en el canvas
+const FLOOR_Y = 262;
+let lastNow=performance.now();
+function tick(now){
+  const dt=Math.min(0.1,(now-lastNow)/1000); lastNow=now;
+  if(state.playing){ state.acc+=dt*14; state.fi=Math.floor(state.acc); }
+  for(const k of cards){
+    const ctx=k.cv.getContext("2d"); ctx.imageSmoothingEnabled=false; ctx.clearRect(0,0,320,280);
+    // Reference spec
+    const refAct = state.ref==="quieto" ? "quieto" : (state.ref==="caminar_frente" ? "caminar" : "quieto");
+    const refDir = state.ref==="quieto" ? k.d : "frente";
+    const refAlto = data[state.char][refAct][refDir];
+    const refSz = frameSize(state.char, refAct);
+    const refIm = loadSheet(`${BASE}${PATHS[state.char]}/${refAct}_${refDir}/hoja.png`);
+
+    // Target spec
+    const curAlto = data[state.char][state.act][k.d];
+    const curSz = frameSize(state.char, state.act);
+    const isOcio = state.act==="quieto_ocio";
+    const curIdx = isOcio ? (state.fi % 56) : (state.fi % 25);
+    const curIm = loadSheet(isOcio
+      ? `${BASE}${PATHS[state.char]}/${state.act}_${k.d}/${String(curIdx+1).padStart(2,"0")}.png`
+      : `${BASE}${PATHS[state.char]}/${state.act}_${k.d}/hoja.png`);
+
+    const drawSprite = (im, sz, altoRef, cx, alpha, singleFrame, fIdx) => {
+      if(!im.complete || !im.naturalWidth) return;
+      const pad=4, cols=5;
+      const sx = singleFrame ? 0 : (fIdx%cols)*(sz.fw+pad);
+      const sy = singleFrame ? 0 : Math.floor(fIdx/cols)*(sz.fh+pad);
+      const bot = measureBottom(im, sz.fw, sz.fh);
+      const pxSize = TARGET_M_PX / Math.max(1, altoRef);
+      const dw = sz.fw * pxSize, dh = sz.fh * pxSize;
+      const dx = cx - dw/2, dy = FLOOR_Y - bot * pxSize;
+      ctx.save(); ctx.globalAlpha=alpha;
+      ctx.drawImage(im, sx, sy, sz.fw, sz.fh, dx, dy, dw, dh);
+      ctx.restore();
+    };
+
+    if(state.overlay){
+      drawSprite(refIm, refSz, refAlto, 160, 0.45, false, state.fi % 25);
+      drawSprite(curIm, curSz, curAlto, 160, 0.95, isOcio, curIdx);
+    } else {
+      drawSprite(refIm, refSz, refAlto, 95, 1.0, false, state.fi % 25);
+      drawSprite(curIm, curSz, curAlto, 225, 1.0, isOcio, curIdx);
+    }
+    // Floor line & head ruler
+    ctx.fillStyle="rgba(255,70,70,.85)"; ctx.fillRect(0, FLOOR_Y, 320, 2);
+    ctx.fillStyle="rgba(80,220,255,.85)"; ctx.fillRect(0, state.rulerY, 320, 1);
+  }
+  requestAnimationFrame(tick);
+}
+
+selChar.onchange=e=>{ state.char=e.target.value; build(); };
+selRef.onchange=e=>{ state.ref=e.target.value; };
+selAct.onchange=e=>{ state.act=e.target.value; build(); };
+btnMode.onclick=()=>{ state.overlay=!state.overlay; btnMode.textContent=state.overlay?"Modo: Superpuesto (fantasma)":"Modo: Lado a lado"; btnMode.classList.toggle("on",state.overlay); };
+btnPlay.onclick=()=>{ state.playing=!state.playing; btnPlay.textContent=state.playing?"Pausa":"Play"; };
+ruler.oninput=e=>{ state.rulerY=+e.target.value; rulerV.textContent=state.rulerY+" px"; };
+btnLinkDir.onclick=async()=>{
+  if(!window.showDirectoryPicker){ saveStatus.textContent="Tu navegador no soporta carpeta directa; usa Guardar alturas (navegador) o Copiar todo JSON."; return; }
+  try{
+    spritesDirHandle = await window.showDirectoryPicker({ mode:"readwrite" });
+    saveStatus.textContent="Carpeta conectada: "+spritesDirHandle.name;
+  }catch{}
+};
+btnSave.onclick=async()=>{
+  saveToStorage();
+  if(!spritesDirHandle){
+    saveStatus.textContent="Guardado en navegador (se mantiene al recargar).";
+    setTimeout(()=>{ if(saveStatus.textContent.startsWith("Guardado en navegador")) saveStatus.textContent=""; }, 3000);
+    return;
+  }
+  let updated = 0, errors = 0;
+  for(const ch of Object.keys(data)){
+    try{
+      const chDir = await spritesDirHandle.getDirectoryHandle(ch, { create:false });
+      const baseDir = await chDir.getDirectoryHandle("base", { create:false });
+      for(const act of Object.keys(data[ch])){
+        for(const d of DIRS){
+          try{
+            const actDir = await baseDir.getDirectoryHandle(`${act}_${d}`, { create:false });
+            const fh = await actDir.getFileHandle("anim.json", { create:false });
+            const file = await fh.getFile();
+            const json = JSON.parse(await file.text());
+            if(json.alto_ref !== data[ch][act][d]){
+              json.alto_ref = data[ch][act][d];
+              const w = await fh.createWritable();
+              await w.write(JSON.stringify(json, null, 2) + "\n");
+              await w.close();
+              updated++;
+            }
+          }catch{ errors++; }
+        }
+      }
+    }catch{ errors++; }
+  }
+  saveStatus.textContent = `Guardado en navegador y ${updated} anim.json actualizados` + (errors ? ` (${errors} omitidos)` : "");
+};
+btnCopy.onclick=async()=>{
+  const out = { personaje: state.char, accion: state.act, alto_ref: data[state.char][state.act] };
+  const txt = JSON.stringify(out, null, 2);
+  try{ await navigator.clipboard.writeText(txt); btnCopy.textContent="¡Copiado!"; setTimeout(()=>btnCopy.textContent="Copiar alto_ref JSON",1500); }
+  catch{ prompt("Copia el JSON:", txt); }
+};
+btnCopyAll.onclick=async()=>{
+  const txt = JSON.stringify(data, null, 2);
+  try{ await navigator.clipboard.writeText(txt); btnCopyAll.textContent="¡Todo copiado!"; setTimeout(()=>btnCopyAll.textContent="Copiar todo JSON",1500); }
+  catch{ prompt("Copia todo el JSON:", txt); }
+};
+btnResetAll.onclick=()=>{
+  try{ localStorage.removeItem(STORAGE_KEY); }catch{}
+  data = JSON.parse(JSON.stringify(INIT_ALTO));
+  build();
+  saveStatus.textContent="Valores iniciales restaurados.";
+  setTimeout(()=>{ if(saveStatus.textContent==="Valores iniciales restaurados.") saveStatus.textContent=""; }, 2500);
+};
+build(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
