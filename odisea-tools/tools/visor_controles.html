@@ -1020,13 +1020,7 @@ function loop(now) {
     ctx.lineWidth = (editHud && selectedWidget === "ataque") ? 3 : 2;
     ctx.beginPath(); ctx.arc(hudWidgets.ataque.x, hudWidgets.ataque.y, 92 * hudWidgets.ataque.escala, 0, Math.PI * 2); ctx.stroke();
 
-    for (const s of getEspSlots()) {
-    if (Math.hypot(p.x - s.x, p.y - s.y) <= s.r * 1.2) {
-      toggleEspSlot(s.dir, "Táctil");
-      return;
-    }
-  }
-  for (const b of getTouchButtons()) {
+    for (const b of getTouchButtons()) {
       ctx.fillStyle = "rgba(15, 19, 30, 0.86)";
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = (editHud && b.wKey && selectedWidget === b.wKey) ? "#58c7f3" : b.col;
