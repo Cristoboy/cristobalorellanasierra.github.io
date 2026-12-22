@@ -232,7 +232,7 @@ const state = {
   lockOn: false, lockTactil: false, targetIdx: 0,
   pagina: 0,
   running: false, dodging: 0, guarding: false, attacking: 0, attackLabel: "",
-  ordersOpen: false, astralOpen: false,
+  ordersOpen: false, ordersSel: "up", astralOpen: false,
   comboActive: false, comboStep: 0, comboSeq: ["□", "△", "○"],
   r1DownTime: -1, r1WasRunning: false,
   touchRunTime: -1, touchRunActive: false,
@@ -419,6 +419,14 @@ function triggerPress(btnName) {
     return;
   }
 
+  if (state.ordersOpen && act === "accion_combo") {
+    const oNames = { up: "Atacar todos", right: "Juntarse", down: "Defender", left: "Curar grupo" };
+    state.ordersOpen = false;
+    state.attacking = 0.65;
+    state.attackLabel = `★ Orden: ${oNames[state.ordersSel]}`;
+    addLog(`Órdenes Combinadas → ${oNames[state.ordersSel]} ejecutada`, "#f0c96a");
+    return;
+  }
   if (state.astralOpen && act === "accion_combo") {
     pulsarCentroAstral("Mando ✕");
     return;
@@ -704,6 +712,29 @@ function readInputs(dt) {
 
   state.guarding = isActionHeld("guardia", held) || state.touchGuard;
   const dpadMap = { DPAD_UP: "up", DPAD_DOWN: "down", DPAD_LEFT: "left", DPAD_RIGHT: "right" };
+  if (state.ordersOpen) {
+    const ords = [
+      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
+      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
+      { id: "down", name: "Defender", dx: 0, dy: 90 },
+      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
+    ];
+    for (const o of ords) {
+      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
+        state.ordersSel = o.id;
+        state.ordersOpen = false;
+        state.attacking = 0.65;
+        state.attackLabel = `★ Orden: ${o.name}`;
+        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
+        return;
+      }
+    }
+    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
+      state.ordersOpen = false;
+      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
+    }
+    return;
+  }
   if (state.astralOpen) {
     // En Rueda Astral: stick/D-Pad elige gajo; R1 + dirección conecta dotes para Dual
     let ang = null;
@@ -729,6 +760,18 @@ function readInputs(dt) {
         }
       }
     }
+    for (const k of Object.keys(dpadMap)) prevHeld[k] = !!held[k];
+    return;
+  }
+  if (state.ordersOpen) {
+    if (held["DPAD_UP"] || keys["KeyW"] || my < -0.45) state.ordersSel = "up";
+    else if (held["DPAD_RIGHT"] || keys["KeyD"] || mx > 0.45) state.ordersSel = "right";
+    else if (held["DPAD_DOWN"] || keys["KeyS"] || my > 0.45) state.ordersSel = "down";
+    else if (held["DPAD_LEFT"] || keys["KeyA"] || mx < -0.45) state.ordersSel = "left";
+    for (const k of Object.keys(dpadMap)) prevHeld[k] = !!held[k];
+    return;
+  }
+  if (state.charWheelOpen) {
     for (const k of Object.keys(dpadMap)) prevHeld[k] = !!held[k];
     return;
   }
@@ -873,6 +916,29 @@ canvas.addEventListener("pointerdown", (e) => {
     }
     return;
   }
+  if (state.ordersOpen) {
+    const ords = [
+      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
+      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
+      { id: "down", name: "Defender", dx: 0, dy: 90 },
+      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
+    ];
+    for (const o of ords) {
+      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
+        state.ordersSel = o.id;
+        state.ordersOpen = false;
+        state.attacking = 0.65;
+        state.attackLabel = `★ Orden: ${o.name}`;
+        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
+        return;
+      }
+    }
+    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
+      state.ordersOpen = false;
+      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
+    }
+    return;
+  }
   if (state.astralOpen) {
     const distC = Math.hypot(p.x - 640, p.y - 340);
     if (distC <= 52) {
@@ -921,7 +987,30 @@ canvas.addEventListener("pointerdown", (e) => {
       } else if (b.id === "TOUCH_GUARD") {
         state.touchGuard = true;
       } else if (b.id === "TOUCH_ASTRAL") {
-        if (state.astralOpen) {
+        if (state.ordersOpen) {
+    const ords = [
+      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
+      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
+      { id: "down", name: "Defender", dx: 0, dy: 90 },
+      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
+    ];
+    for (const o of ords) {
+      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
+        state.ordersSel = o.id;
+        state.ordersOpen = false;
+        state.attacking = 0.65;
+        state.attackLabel = `★ Orden: ${o.name}`;
+        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
+        return;
+      }
+    }
+    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
+      state.ordersOpen = false;
+      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
+    }
+    return;
+  }
+  if (state.astralOpen) {
           state.astralOpen = false;
           addLog("Táctil Astral → CERRADA", "#c084fc");
         } else {
@@ -1138,10 +1227,12 @@ let lastT = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
+  const timeScale = (state.ordersOpen || state.astralOpen) ? 0.25 : 1.0;
+  const dtSim = dt * timeScale;
 
   readInputs(dt);
-  if (state.dodging > 0) state.dodging = Math.max(0, state.dodging - dt);
-  if (state.attacking > 0) state.attacking = Math.max(0, state.attacking - dt);
+  if (state.dodging > 0) state.dodging = Math.max(0, state.dodging - dtSim);
+  if (state.attacking > 0) state.attacking = Math.max(0, state.attacking - dtSim);
   if (state.touchRunTime >= 0) {
     state.touchRunTime += dt;
     if (state.touchRunTime >= 0.28) state.touchRunActive = true;
@@ -1159,7 +1250,7 @@ state.charWheelMoved = false;
     }
   }
   for (const id of ["ryo", "lian", "tobal"]) {
-    if (astralWheel.tiempoDote[id] > 0) astralWheel.tiempoDote[id] = Math.max(0, astralWheel.tiempoDote[id] - dt);
+    if (astralWheel.tiempoDote[id] > 0) astralWheel.tiempoDote[id] = Math.max(0, astralWheel.tiempoDote[id] - dtSim);
   }
   astralWheel.grupo = astralWheel.grupo.filter(id => astralWheel.tiempoDote[id] > 0);
   if (astralWheel.grupo.length < 2) astralWheel.grupo = [];
@@ -1266,6 +1357,29 @@ state.charWheelMoved = false;
     ctx.fillText(`¡COMBO QTE! Pulsa: ${state.comboSeq[state.comboStep]}`, 640, 278);
   }
 
+  if (state.ordersOpen) {
+    const ords = [
+      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
+      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
+      { id: "down", name: "Defender", dx: 0, dy: 90 },
+      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
+    ];
+    for (const o of ords) {
+      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
+        state.ordersSel = o.id;
+        state.ordersOpen = false;
+        state.attacking = 0.65;
+        state.attackLabel = `★ Orden: ${o.name}`;
+        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
+        return;
+      }
+    }
+    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
+      state.ordersOpen = false;
+      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
+    }
+    return;
+  }
   if (state.astralOpen) {
     ctx.fillStyle = "rgba(8, 11, 18, 0.78)";
     ctx.fillRect(0, 0, 1280, 720);
@@ -1399,18 +1513,21 @@ state.charWheelMoved = false;
     ctx.strokeStyle = "#f0c96a"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(640, 340, 130, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = "#f0c96a"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("ÓRDENES COMBINADAS (L3)", 640, 344);
+    ctx.fillText("ÓRDENES COMBINADAS (L3)", 640, 336);
+    ctx.fillStyle = "#58c7f3"; ctx.font = "11px sans-serif";
+    ctx.fillText("Cámara lenta: 0.25x · Elige con Stick/Pad y pulsa ✕", 640, 355);
     const ords = [
-      { n: "Atacar (↑)", dx: 0, dy: -90 },
-      { n: "Juntar (→)", dx: 90, dy: 0 },
-      { n: "Defender (↓)", dx: 0, dy: 90 },
-      { n: "Curar (←)", dx: -90, dy: 0 },
+      { id: "up", n: "Atacar (↑)", dx: 0, dy: -90 },
+      { id: "right", n: "Juntar (→)", dx: 90, dy: 0 },
+      { id: "down", n: "Defender (↓)", dx: 0, dy: 90 },
+      { id: "left", n: "Curar (←)", dx: -90, dy: 0 },
     ];
     for (const o of ords) {
-      ctx.fillStyle = "rgba(25, 32, 48, 0.92)";
-      ctx.beginPath(); ctx.arc(640 + o.dx, 340 + o.dy, 32, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#58c7f3"; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = "bold 10px sans-serif";
+      const sel = state.ordersSel === o.id;
+      ctx.fillStyle = sel ? "rgba(88, 199, 243, 0.9)" : "rgba(25, 32, 48, 0.92)";
+      ctx.beginPath(); ctx.arc(640 + o.dx, 340 + o.dy, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = sel ? "#fff" : "#58c7f3"; ctx.lineWidth = sel ? 3 : 2; ctx.stroke();
+      ctx.fillStyle = sel ? "#0f131c" : "#fff"; ctx.font = "bold 10px sans-serif";
       ctx.fillText(o.n, 640 + o.dx, 340 + o.dy + 3);
     }
   }
