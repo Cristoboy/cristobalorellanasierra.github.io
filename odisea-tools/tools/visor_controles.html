@@ -680,19 +680,19 @@ function readInputs(dt) {
 const canvas = document.getElementById("arena");
 const ctx = canvas.getContext("2d");
 const DEFAULT_HUD_WIDGETS = {
-  activoCard: { x: 178, y: 74, escala: 1 },
-  compa1: { x: 382, y: 76, escala: 1 },
-  compa2: { x: 484, y: 76, escala: 1 },
-  esp: { x: 143, y: 207, escala: 2.5 },
-  mira: { x: 59, y: 406, escala: 1.14 },
-  mover: { x: 112, y: 585, escala: 1.08 },
+  activoCard: { x: 178, y: 74, escala: 1.1 },
+  compa1: { x: 376, y: 65, escala: 1 },
+  compa2: { x: 487, y: 65, escala: 1 },
+  esp: { x: 143, y: 253, escala: 2.5 },
+  mira: { x: 68, y: 431, escala: 1.14 },
+  mover: { x: 135, y: 597, escala: 1.08 },
   guardia: { x: 304, y: 648, escala: 1 },
   objetos: { x: 765, y: 682, escala: 1 },
   libro: { x: 1226, y: 205, escala: 1 },
   ataque: { x: 1115, y: 563, escala: 1.39 },
   correr: { x: 1221, y: 659, escala: 0.86 },
   astral: { x: 1236, y: 421, escala: 1 },
-  mapa: { x: 1136, y: 87, escala: 2.06 },
+  mapa: { x: 1122, y: 103, escala: 2.41 },
 };
 let hudWidgets = JSON.parse(localStorage.getItem("odisea_hud_widgets_v2") || "null") || JSON.parse(JSON.stringify(DEFAULT_HUD_WIDGETS));
 let ungroupWheel = localStorage.getItem("odisea_ungroup_wheel_v2") === "1";
