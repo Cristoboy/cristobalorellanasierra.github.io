@@ -1,6 +1,7 @@
 {
-  "fps": 10.0,
-  "bucle": true,
-  "alto_ref": 219,
-  "fuente": "AutoSprite Tobal v4 (01-dic, R2 postura_frente dos manos espada acero + madera en cadera izq): 12 cuadros."
+  "fps": 24,
+  "bucle": false,
+  "alto_ref": 229,
+  "pie_px": 0,
+  "fuente": "AutoSprite Tobal Quieto En Picada: 24 cuadros 256x256 sacando el espadon de acero a dos manos."
 }
