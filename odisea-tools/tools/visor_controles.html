@@ -120,8 +120,12 @@
       <div class="grp">
         <span class="hint">Seleccionado: <strong id="hud-sel-name" style="color:var(--gold);">ninguno</strong></span>
         <button id="btn-scale-down" class="scale-btn" title="Achicar">−</button>
-        <span id="hud-scale-val" style="min-width:46px;text-align:center;font-weight:700;">1.00x</span>
+        <span id="hud-scale-val" style="min-width:95px;text-align:center;font-weight:700;font-size:12px;">1.00x</span>
         <button id="btn-scale-up" class="scale-btn" title="Agrandar">+</button>
+        <button id="btn-nudge-left" class="scale-btn" title="1px izquierda">←</button>
+        <button id="btn-nudge-up" class="scale-btn" title="1px arriba">↑</button>
+        <button id="btn-nudge-down" class="scale-btn" title="1px abajo">↓</button>
+        <button id="btn-nudge-right" class="scale-btn" title="1px derecha">→</button>
       </div>
     </div>
   </div>
@@ -337,8 +341,9 @@ function syncHudButtonsUI() {
   const curMap = hudMode === "gamepad" ? ps5Widgets : hudWidgets;
   if (nm && sv) {
     if (selectedWidget && curMap[selectedWidget]) {
+      const w = curMap[selectedWidget];
       nm.textContent = selectedWidget;
-      sv.textContent = `${curMap[selectedWidget].escala.toFixed(2)}x`;
+      sv.textContent = `${w.escala.toFixed(2)}x (${w.x},${w.y})`;
     } else {
       nm.textContent = "ninguno";
       sv.textContent = "—";
@@ -352,13 +357,30 @@ function changeSelectedScale(delta) {
     return;
   }
   const w = curMap[selectedWidget];
-  w.escala = Math.round(Math.max(0.5, Math.min(2.8, w.escala + delta)) * 100) / 100;
+  w.escala = Math.round(Math.max(0.4, Math.min(4.5, w.escala + delta)) * 100) / 100;
   localStorage.setItem(hudMode === "gamepad" ? "odisea_ps5_widgets_v1" : "odisea_hud_widgets_v2", JSON.stringify(curMap));
   document.getElementById("json-out").value = JSON.stringify(hudMode === "gamepad" ? { modo: "control", widgets: ps5Widgets } : { activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
   syncHudButtonsUI();
 }
-document.getElementById("btn-scale-down").onclick = () => changeSelectedScale(-0.05);
-document.getElementById("btn-scale-up").onclick = () => changeSelectedScale(0.05);
+function nudgeSelectedPos(dx, dy) {
+  const curMap = hudMode === "gamepad" ? ps5Widgets : hudWidgets;
+  if (!selectedWidget || !curMap[selectedWidget]) {
+    addLog("Primero toca un botón en modo Reacomodar HUD.", "#f0c96a");
+    return;
+  }
+  const w = curMap[selectedWidget];
+  w.x = Math.round(Math.max(10, Math.min(1270, w.x + dx)));
+  w.y = Math.round(Math.max(10, Math.min(710, w.y + dy)));
+  localStorage.setItem(hudMode === "gamepad" ? "odisea_ps5_widgets_v1" : "odisea_hud_widgets_v2", JSON.stringify(curMap));
+  document.getElementById("json-out").value = JSON.stringify(hudMode === "gamepad" ? { modo: "control", widgets: ps5Widgets } : { activo: activeChar, desagrupada: ungroupWheel, widgets: hudWidgets }, null, 2);
+  syncHudButtonsUI();
+}
+document.getElementById("btn-scale-down").onclick = () => changeSelectedScale(-0.08);
+document.getElementById("btn-scale-up").onclick = () => changeSelectedScale(0.08);
+document.getElementById("btn-nudge-left").onclick = () => nudgeSelectedPos(-1, 0);
+document.getElementById("btn-nudge-up").onclick = () => nudgeSelectedPos(0, -1);
+document.getElementById("btn-nudge-down").onclick = () => nudgeSelectedPos(0, 1);
+document.getElementById("btn-nudge-right").onclick = () => nudgeSelectedPos(1, 0);
 
 function toggleEditHud() {
   editHud = !editHud;
@@ -1074,7 +1096,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (editHud && activePointers.size === 2 && selectedWidget && hudWidgets[selectedWidget] && pinchStartDist > 10) {
     const pts = [...activePointers.values()];
     const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    const next = Math.round(Math.max(0.5, Math.min(2.5, pinchStartScale * (dist / pinchStartDist))) * 100) / 100;
+    const next = Math.round(Math.max(0.4, Math.min(4.5, pinchStartScale * (dist / pinchStartDist))) * 100) / 100;
     hudWidgets[selectedWidget].escala = next;
     localStorage.setItem("odisea_hud_widgets_v2", JSON.stringify(hudWidgets));
     syncHudButtonsUI();
