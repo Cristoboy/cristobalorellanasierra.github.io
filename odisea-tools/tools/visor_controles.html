@@ -964,30 +964,7 @@ canvas.addEventListener("pointerdown", (e) => {
       } else if (b.id === "TOUCH_GUARD") {
         state.touchGuard = true;
       } else if (b.id === "TOUCH_ASTRAL") {
-        if (state.ordersOpen) {
-    const ords = [
-      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
-      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
-      { id: "down", name: "Defender", dx: 0, dy: 90 },
-      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
-    ];
-    for (const o of ords) {
-      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
-        state.ordersSel = o.id;
-        state.ordersOpen = false;
-        state.attacking = 0.65;
-        state.attackLabel = `★ Orden: ${o.name}`;
-        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
-        return;
-      }
-    }
-    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
-      state.ordersOpen = false;
-      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
-    }
-    return;
-  }
-  if (state.astralOpen) {
+        if (state.astralOpen) {
           state.astralOpen = false;
           addLog("Táctil Astral → CERRADA", "#c084fc");
         } else {
@@ -1334,29 +1311,6 @@ state.charWheelMoved = false;
     ctx.fillText(`¡COMBO QTE! Pulsa: ${state.comboSeq[state.comboStep]}`, 640, 278);
   }
 
-  if (state.ordersOpen) {
-    const ords = [
-      { id: "up", name: "Atacar todos", dx: 0, dy: -90 },
-      { id: "right", name: "Juntarse", dx: 90, dy: 0 },
-      { id: "down", name: "Defender", dx: 0, dy: 90 },
-      { id: "left", name: "Curar grupo", dx: -90, dy: 0 },
-    ];
-    for (const o of ords) {
-      if (Math.hypot(p.x - (640 + o.dx), p.y - (340 + o.dy)) <= 42) {
-        state.ordersSel = o.id;
-        state.ordersOpen = false;
-        state.attacking = 0.65;
-        state.attackLabel = `★ Orden: ${o.name}`;
-        addLog(`Táctil Órdenes → ${o.name}`, "#f0c96a");
-        return;
-      }
-    }
-    if (Math.hypot(p.x - 640, p.y - 340) > 155) {
-      state.ordersOpen = false;
-      addLog("Rueda de Órdenes → CERRADA", "#f0c96a");
-    }
-    return;
-  }
   if (state.astralOpen) {
     ctx.fillStyle = "rgba(8, 11, 18, 0.78)";
     ctx.fillRect(0, 0, 1280, 720);
