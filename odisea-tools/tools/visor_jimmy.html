@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Visor Jimmy HD — Todos los movimientos y vistas</title>
+<style>
+  :root { --bg:#0d111a; --card:#161d2b; --bd:#2a354d; --txt:#e8eefc; --muted:#9fb0d0; --acc:#4ea1ff; --ok:#3ad29f; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:14px; background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:940px; margin:0 auto; display:grid; grid-template-columns:1fr 330px; gap:14px; }
+  @media (max-width:820px){ .wrap { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:12px; padding:12px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { font-size:12px; color:var(--muted); margin:0 0 10px; }
+  .stage { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  canvas { width:100%; max-width:440px; aspect-ratio:1/1; background:radial-gradient(circle at 50% 65%, #1b2438 0%, #0e131e 75%); border:1px solid var(--bd); border-radius:10px; image-rendering:pixelated; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; width:100%; }
+  button { background:#232e44; color:var(--txt); border:1px solid var(--bd); border-radius:8px; padding:8px 12px; font-size:13px; cursor:pointer; font-weight:600; }
+  button:hover { border-color:var(--acc); }
+  button.active, button.primary { background:var(--acc); color:#071224; border-color:var(--acc); }
+  .anims { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; width:100%; }
+  .compass { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; width:100%; }
+  .compass button { padding:8px 4px; font-size:12px; }
+  .compass .center { background:#111723; color:var(--muted); cursor:default; display:flex; align-items:center; justify-content:center; border-radius:8px; border:1px dashed var(--bd); font-size:11px; }
+  .ctrl { display:flex; flex-direction:column; gap:12px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+  .lbl-top { display:flex; justify-content:space-between; color:var(--txt); font-weight:600; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card stage">
+    <div style="width:100%;">
+      <h1>Visor de Jimmy HD (8 movimientos × 8 vistas)</h1>
+      <p class="sub">Venda roja en rodilla derecha · mazo con palo de madera, cráneo con parche y mano calavérica en el pomo.</p>
+    </div>
+    <canvas id="cv" width="256" height="256"></canvas>
+    <div class="row">
+      <button id="btnRotL">⟲ Rotar Izq</button>
+      <button id="btnPlay" class="primary">⏸ Pausar</button>
+      <button id="btnRotR">⟳ Rotar Der</button>
+    </div>
+    <div class="row">
+      <button id="btnPrev">◀ Cuadro</button>
+      <span id="lblStatus" style="font-weight:700;min-width:165px;text-align:center;">quieto · frente (1/16)</span>
+      <button id="btnNext">Cuadro ▶</button>
+    </div>
+  </div>
+
+  <div class="card ctrl">
+    <div>
+      <div class="lbl-top" style="margin-bottom:6px;"><span>Movimiento</span></div>
+      <div class="anims" id="animGrid"></div>
+    </div>
+
+    <div>
+      <div class="lbl-top" style="margin-bottom:6px;"><span>Vista / Dirección</span></div>
+      <div class="compass" id="compass"></div>
+    </div>
+
+    <label>
+      <div class="lbl-top"><span>Velocidad (FPS)</span><strong id="fpsVal">12 fps</strong></div>
+      <input id="slFps" type="range" min="4" max="24" step="1" value="12" />
+    </label>
+
+    <div class="row">
+      <button id="btnAutoRot" style="width:100%;">🔄 Auto-rotar vistas: OFF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ANIMS = [
+  { id: "quieto",       label: "Quieto",       fps: 8 },
+  { id: "caminar",      label: "Caminar",      fps: 12 },
+  { id: "correr",       label: "Correr",       fps: 16 },
+  { id: "golpe_mazo",   label: "Golpe Mazo",   fps: 18 },
+  { id: "bloqueo_mazo", label: "Bloqueo Mazo", fps: 10 },
+  { id: "esquiva",      label: "Esquiva",      fps: 18 },
+  { id: "herido",       label: "Herido",       fps: 16 },
+  { id: "caida",        label: "Caída",        fps: 14 }
+];
+
+// Clockwise order for rotation
+const DIRS_CW = [
+  "frente", "frente_izquierda", "izquierda", "espalda_izquierda",
+  "espalda", "espalda_derecha", "derecha", "frente_derecha"
+];
+
+const COMPASS_LAYOUT = [
+  { dir: "espalda_izquierda", label: "↖ Esp. Izq" },
+  { dir: "espalda",           label: "↑ Espalda" },
+  { dir: "espalda_derecha",   label: "↗ Esp. Der" },
+  { dir: "izquierda",         label: "← Izquierda" },
+  null,
+  { dir: "derecha",           label: "→ Derecha" },
+  { dir: "frente_izquierda",  label: "↙ Fre. Izq" },
+  { dir: "frente",            label: "↓ Frente" },
+  { dir: "frente_derecha",    label: "↘ Fre. Der" }
+];
+
+const bust = Date.now();
+const cache = {};
+let curAnim = "quieto";
+let curDirIdx = 0; // "frente"
+let frame = 0;
+let playing = true;
+let autoRot = false;
+let fps = 8;
+let lastTick = 0;
+let rotTick = 0;
+
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+
+function getSheet(anim, dir) {
+  const key = `${anim}_${dir}`;
+  if (!cache[key]) {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = `media_jimmy/${key}.png?v=${bust}`;
+    cache[key] = img;
+  }
+  return cache[key];
+}
+
+const animGrid = document.getElementById("animGrid");
+ANIMS.forEach(a => {
+  const b = document.createElement("button");
+  b.textContent = a.label;
+  b.dataset.anim = a.id;
+  b.onclick = () => {
+    curAnim = a.id;
+    fps = a.fps;
+    document.getElementById("slFps").value = fps;
+    document.getElementById("fpsVal").textContent = `${fps} fps`;
+    frame = 0;
+    updateUI();
+  };
+  animGrid.appendChild(b);
+});
+
+const compass = document.getElementById("compass");
+COMPASS_LAYOUT.forEach(item => {
+  if (!item) {
+    const d = document.createElement("div");
+    d.className = "center";
+    d.textContent = "Jimmy";
+    compass.appendChild(d);
+    return;
+  }
+  const b = document.createElement("button");
+  b.textContent = item.label;
+  b.dataset.dir = item.dir;
+  b.onclick = () => {
+    curDirIdx = DIRS_CW.indexOf(item.dir);
+    updateUI();
+  };
+  compass.appendChild(b);
+});
+
+function updateUI() {
+  const dir = DIRS_CW[curDirIdx];
+  Array.from(animGrid.children).forEach(b => b.classList.toggle("active", b.dataset.anim === curAnim));
+  Array.from(compass.children).forEach(b => {
+    if (b.dataset && b.dataset.dir) b.classList.toggle("active", b.dataset.dir === dir);
+  });
+  document.getElementById("btnPlay").textContent = playing ? "⏸ Pausar" : "▶ Reproducir";
+  document.getElementById("btnAutoRot").textContent = `🔄 Auto-rotar vistas: ${autoRot ? "ON" : "OFF"}`;
+  document.getElementById("btnAutoRot").classList.toggle("active", autoRot);
+  document.getElementById("lblStatus").textContent = `${curAnim} · ${dir} (${frame + 1}/16)`;
+  draw();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.strokeStyle = "rgba(78,161,255,0.22)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 242); ctx.lineTo(256, 242); ctx.stroke();
+
+  const img = getSheet(curAnim, DIRS_CW[curDirIdx]);
+  if (!img.complete || !img.naturalWidth) {
+    ctx.fillStyle = "#9fb0d0";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("Cargando...", 95, 128);
+    return;
+  }
+  const sx = (frame % 4) * 256;
+  const sy = Math.floor(frame / 4) * 256;
+  ctx.drawImage(img, sx, sy, 256, 256, 0, 0, 256, 256);
+}
+
+document.getElementById("btnRotL").onclick = () => { curDirIdx = (curDirIdx + 7) % 8; updateUI(); };
+document.getElementById("btnRotR").onclick = () => { curDirIdx = (curDirIdx + 1) % 8; updateUI(); };
+document.getElementById("btnPlay").onclick = () => { playing = !playing; updateUI(); };
+document.getElementById("btnPrev").onclick = () => { playing = false; frame = (frame + 15) % 16; updateUI(); };
+document.getElementById("btnNext").onclick = () => { playing = false; frame = (frame + 1) % 16; updateUI(); };
+document.getElementById("btnAutoRot").onclick = () => { autoRot = !autoRot; rotTick = performance.now(); updateUI(); };
+document.getElementById("slFps").oninput = e => {
+  fps = Number(e.target.value);
+  document.getElementById("fpsVal").textContent = `${fps} fps`;
+};
+
+function loop(ts) {
+  if (playing && ts - lastTick >= 1000 / fps) {
+    lastTick = ts;
+    frame = (frame + 1) % 16;
+    document.getElementById("lblStatus").textContent = `${curAnim} · ${DIRS_CW[curDirIdx]} (${frame + 1}/16)`;
+    draw();
+  }
+  if (autoRot && ts - rotTick >= 1200) {
+    rotTick = ts;
+    curDirIdx = (curDirIdx + 1) % 8;
+    updateUI();
+  }
+  requestAnimationFrame(loop);
+}
+
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
