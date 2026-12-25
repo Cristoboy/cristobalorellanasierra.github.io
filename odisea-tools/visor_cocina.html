@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Cocina de Campamento — Odisea Dragón</title>
+<style>
+  :root {
+    --ink: #3c2715;
+    --ink-soft: #5c3e24;
+    --brass: #d4a857;
+    --wood: #54371d;
+    --wood-dark: #2a180c;
+    --cream: #f9eed2;
+    --gold: #ffd447;
+    --orange: #e68a2e;
+    --red: #b8332a;
+    --green: #3ca35c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #140e09; color: var(--ink);
+    font-family: "Cinzel", Georgia, "Times New Roman", serif;
+  }
+
+  .app {
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: row;
+  }
+
+  /* Left/center interactive cooking stage */
+  .stage {
+    position: relative; flex: 1 1 62%; height: 100%;
+    overflow: hidden; background: #120c08;
+  }
+  .bg-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: 36% 52%;
+    pointer-events: none;
+  }
+  .stage-vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 38% 48%, transparent 35%, rgba(10, 6, 4, 0.55) 100%);
+  }
+  #fxCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+  .pot-hitbox {
+    position: absolute; inset: 0; cursor: pointer; z-index: 2;
+  }
+
+  /* Top-left floating pills */
+  .top-bar {
+    position: absolute; top: 12px; left: 12px; z-index: 6;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  .pill-group {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(24, 15, 9, 0.84);
+    border: 2px solid var(--brass); border-radius: 999px;
+    padding: 3px 6px; box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+  }
+  .pill-label {
+    font-size: 11px; color: var(--cream); opacity: 0.8; padding: 0 6px;
+    font-family: system-ui, sans-serif; font-weight: 600;
+  }
+  .pill-btn {
+    border: none; background: transparent; color: var(--cream);
+    font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    cursor: pointer; font-family: system-ui, sans-serif; transition: 0.15s;
+  }
+  .pill-btn.active {
+    background: linear-gradient(180deg, #f3cd6d, #c88e2d);
+    color: #261608;
+  }
+  .action-chip {
+    background: rgba(24, 15, 9, 0.86); color: var(--cream);
+    border: 2px solid var(--brass); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; font-weight: 700;
+    cursor: pointer; font-family: system-ui, sans-serif;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+  }
+  .action-chip:active { transform: scale(0.96); }
+
+  /* Close seal bottom-left */
+  .close-seal {
+    position: absolute; bottom: 14px; left: 14px; z-index: 8;
+    width: 52px; height: 52px; border: none; background: transparent;
+    padding: 0; cursor: pointer; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.6));
+    transition: transform 0.15s;
+  }
+  .close-seal:hover { transform: scale(1.06); }
+  .close-seal img { width: 100%; height: 100%; object-fit: contain; }
+
+  /* Bottom preparation tray over the wooden table */
+  .prep-tray {
+    position: absolute; bottom: 14px; left: 78px; right: 16px; z-index: 6;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: linear-gradient(180deg, rgba(44, 27, 15, 0.92), rgba(26, 15, 8, 0.95));
+    border: 2px solid var(--brass); border-radius: 14px;
+    padding: 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+  }
+  .tray-ings {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .ing-slot {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(249, 238, 210, 0.1);
+    border: 1.5px solid rgba(212, 168, 87, 0.45);
+    border-radius: 10px; padding: 5px 9px;
+  }
+  .ing-slot.missing { border-color: rgba(184, 51, 42, 0.75); opacity: 0.65; }
+  .ing-slot img { width: 34px; height: 34px; object-fit: contain; }
+  .ing-meta {
+    display: flex; flex-direction: column; line-height: 1.15;
+    font-family: system-ui, sans-serif;
+  }
+  .ing-name { font-size: 12px; font-weight: 700; color: var(--cream); }
+  .ing-qty { font-size: 11px; font-weight: 700; color: #b7e49c; }
+  .ing-slot.missing .ing-qty { color: #ff8e86; }
+
+  .cook-btn {
+    flex: 0 0 auto; min-width: 156px; height: 48px;
+    border-radius: 12px; border: 2px solid #ffe49c;
+    background: linear-gradient(180deg, #f7cc5c 0%, #c9831e 100%);
+    color: #241306; font-size: 16px; font-weight: 800; letter-spacing: 0.5px;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    font-family: "Cinzel", Georgia, serif; transition: transform 0.12s, filter 0.15s;
+  }
+  .cook-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .cook-btn:active:not(:disabled) { transform: scale(0.96); }
+  .cook-btn:disabled {
+    background: #4b3d31; border-color: #72604f; color: #a7998b; cursor: not-allowed;
+  }
+  .cook-btn.stopping {
+    background: linear-gradient(180deg, #ff7b54 0%, #c4361d 100%);
+    border-color: #ffd0b0; color: #fff8ea;
+    animation: pulseStop 0.55s infinite alternate;
+  }
+  @keyframes pulseStop {
+    from { transform: scale(1); box-shadow: 0 0 12px rgba(255, 130, 60, 0.6); }
+    to { transform: scale(1.04); box-shadow: 0 0 22px rgba(255, 210, 90, 0.9); }
+  }
+
+  /* Result banner */
+  .result-banner {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9;
+    display: none; align-items: center; gap: 12px;
+    background: rgba(27, 16, 9, 0.95); border: 2.5px solid var(--brass);
+    border-radius: 14px; padding: 10px 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+    min-width: 280px; max-width: 90%;
+  }
+  .result-banner.show { display: flex; animation: popIn 0.22s ease-out; }
+  @keyframes popIn {
+    from { opacity: 0; transform: translate(-50%, -10px) scale(0.94); }
+    to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  }
+  .result-banner img { width: 48px; height: 48px; object-fit: contain; }
+  .result-title { font-size: 17px; font-weight: 800; margin: 0 0 2px; }
+  .result-sub { font-size: 12.5px; color: var(--cream); font-family: system-ui, sans-serif; margin: 0; }
+
+  /* Right parchment recipe panel */
+  .panel {
+    position: relative; flex: 0 0 390px; height: 100%; z-index: 5;
+    background-color: #eedbb8;
+    background-image: url("./cocina_assets/pergamino.png");
+    background-size: 320px 320px;
+    border-left: 6px solid var(--wood);
+    box-shadow: -8px 0 28px rgba(0,0,0,0.65), inset 0 0 0 2px var(--brass);
+    display: flex; flex-direction: column; padding: 14px 16px;
+  }
+  .panel-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    border-bottom: 2px solid rgba(92, 62, 36, 0.35); padding-bottom: 8px; margin-bottom: 10px;
+  }
+  .panel-header h1 {
+    margin: 0; font-size: 20px; color: var(--ink); letter-spacing: 0.4px;
+  }
+  .panel-sub {
+    font-size: 11px; font-family: system-ui, sans-serif; font-weight: 700; color: var(--ink-soft);
+  }
+  .recipe-list {
+    flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    padding-right: 4px;
+  }
+  .recipe-card {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255, 248, 232, 0.62);
+    border: 2px solid rgba(92, 62, 36, 0.35); border-radius: 10px;
+    padding: 8px 10px; cursor: pointer; text-align: left;
+    transition: transform 0.1s, border-color 0.15s, background 0.15s;
+  }
+  .recipe-card:hover { background: rgba(255, 250, 238, 0.9); }
+  .recipe-card.selected {
+    background: #fff7e2; border-color: var(--red);
+    box-shadow: 0 2px 8px rgba(184, 51, 42, 0.22);
+  }
+  .recipe-card.cant-afford { opacity: 0.68; }
+  .recipe-card img { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
+  .rc-body { flex: 1 1 auto; min-width: 0; }
+  .rc-title {
+    font-size: 14px; font-weight: 800; color: var(--ink);
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .rc-owned {
+    font-size: 11px; font-family: system-ui, sans-serif; font-weight: 700;
+    background: rgba(60, 39, 21, 0.12); color: var(--ink); padding: 1px 7px; border-radius: 999px;
+  }
+  .rc-effect {
+    font-size: 11.5px; font-family: system-ui, sans-serif; color: #2b673c; font-weight: 700;
+    margin-top: 2px;
+  }
+  .rc-cost {
+    font-size: 11px; font-family: system-ui, sans-serif; color: var(--ink-soft); margin-top: 2px;
+  }
+
+  .bag-summary {
+    margin-top: 10px; padding-top: 8px;
+    border-top: 2px solid rgba(92, 62, 36, 0.35);
+    font-family: system-ui, sans-serif; font-size: 11.5px; color: var(--ink);
+  }
+  .bag-row {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+    font-weight: 700;
+  }
+  .bag-chips {
+    display: flex; flex-wrap: wrap; gap: 5px;
+  }
+  .bag-chip {
+    background: rgba(60, 39, 21, 0.1); border: 1px solid rgba(60, 39, 21, 0.25);
+    border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 600;
+  }
+  .bag-chip.perf { background: rgba(255, 212, 71, 0.35); border-color: #c88e2d; }
+  .bag-chip.burn { background: rgba(184, 51, 42, 0.18); border-color: #a44; }
+  .controls-hint {
+    margin-top: 6px; font-size: 11px; color: var(--ink-soft); text-align: center;
+    font-family: system-ui, sans-serif;
+  }
+
+  /* Responsive portrait mobile */
+  @media (max-width: 860px) {
+    .app { flex-direction: column; }
+    .stage { flex: 0 0 54%; width: 100%; height: 54%; }
+    .panel {
+      flex: 1 1 46%; width: 100%; height: 46%;
+      border-left: none; border-top: 5px solid var(--wood);
+      padding: 10px 12px;
+    }
+    .prep-tray { left: 68px; right: 10px; bottom: 10px; padding: 7px 10px; gap: 8px; }
+    .ing-slot { padding: 4px 6px; }
+    .ing-slot img { width: 26px; height: 26px; }
+    .cook-btn { min-width: 118px; height: 42px; font-size: 14px; }
+    .close-seal { width: 44px; height: 44px; bottom: 10px; left: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+    <img class="bg-img" id="bgImg" src="./cocina_assets/mesa_cocina_bg.jpg" alt="Mesa de cocina y olla sobre fogata" />
+    <div class="stage-vignette"></div>
+    <canvas id="fxCanvas"></canvas>
+    <div class="pot-hitbox" id="potHitbox" title="Toca para cocinar o detener"></div>
+
+    <div class="top-bar">
+      <div class="pill-group" id="speedGroup">
+        <span class="pill-label">Velocidad:</span>
+        <button class="pill-btn" data-speed="lento">Lento</button>
+        <button class="pill-btn active" data-speed="normal">Normal</button>
+        <button class="pill-btn" data-speed="reto">Reto</button>
+      </div>
+      <button class="action-chip" id="btnRefill">+ Ingredientes</button>
+      <button class="action-chip" id="btnMute">Sonido: Sí</button>
+    </div>
+
+    <div class="result-banner" id="resultBanner">
+      <img id="resImg" src="" alt="" />
+      <div>
+        <div class="result-title" id="resTitle"></div>
+        <div class="result-sub" id="resSub"></div>
+      </div>
+    </div>
+
+    <button class="close-seal" id="btnClose" title="Salir / Reiniciar">
+      <img src="./cocina_assets/sello_cera_x.png" alt="Cerrar" />
+    </button>
+
+    <div class="prep-tray">
+      <div class="tray-ings" id="trayIngs"></div>
+      <button class="cook-btn" id="btnCook">Cocinar</button>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <div class="panel-header">
+      <h1>Fogón de Campamento</h1>
+      <span class="panel-sub">Estilo Genshin · Prueba</span>
+    </div>
+    <div class="recipe-list" id="recipeList"></div>
+    <div class="bag-summary">
+      <div class="bag-row">
+        <span>Platos preparados</span>
+        <span id="scoreSummary">0 Perfectos · 0 Normales · 0 Quemados</span>
+      </div>
+      <div class="bag-chips" id="cookedChips"></div>
+      <div class="controls-hint">Toca / Clic / Espacio / ✕ (mando) para detener en la zona dorada</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const INGREDIENTS = {
+    champinon:   { name: "Champiñón",     img: "./cocina_assets/champinon.png" },
+    rama:        { name: "Rama seca",     img: "./cocina_assets/rama.png" },
+    fruta_roja:  { name: "Fruta roja",    img: "./cocina_assets/fruta_roja.png" },
+    agua:        { name: "Agua",          img: "./cocina_assets/agua.png" },
+    hoja_planta: { name: "Hoja de planta",img: "./cocina_assets/hoja_planta.png" },
+    grasa:       { name: "Grasa",         img: "./cocina_assets/grasa.png" }
+  };
+
+  const RECIPES = [
+    {
+      id: "brocheta_hongos", name: "Brocheta de hongos",
+      img: "./cocina_assets/brocheta_hongos.png",
+      cost: { champinon: 2, rama: 1 },
+      effect: "+3 Fuerza · 8 min", duraMin: 8, isMaterial: false
+    },
+    {
+      id: "fruta_asada", name: "Fruta asada",
+      img: "./cocina_assets/fruta_asada.png",
+      cost: { fruta_roja: 2, rama: 1 },
+      effect: "+3 Constitución · 8 min", duraMin: 8, isMaterial: false
+    },
+    {
+      id: "jugo_rojo", name: "Jugo rojo",
+      img: "./cocina_assets/jugo_rojo.png",
+      cost: { fruta_roja: 1, agua: 1 },
+      effect: "+3 Agilidad · 5 min", duraMin: 5, isMaterial: false
+    },
+    {
+      id: "te_hojas", name: "Té de hojas",
+      img: "./cocina_assets/te_hojas.png",
+      cost: { hoja_planta: 2, agua: 1 },
+      effect: "BAT +30 % recarga · 10 min", duraMin: 10, isMaterial: false
+    },
+    {
+      id: "estofado_hongos", name: "Estofado de hongos",
+      img: "./cocina_assets/estofado_hongos.png",
+      cost: { champinon: 2, grasa: 1, agua: 1 },
+      effect: "+2 Fuerza · +2 Const. · 15 min", duraMin: 15, isMaterial: false
+    },
+    {
+      id: "savia", name: "Savia",
+      img: "./cocina_assets/savia.png",
+      cost: { hoja_planta: 3 },
+      effect: "Material para incrustar gemas", duraMin: 0, isMaterial: true
+    }
+  ];
+
+  const SPEEDS = {
+    lento:  { sweepSec: 1.85, perfHalf: 0.12, goodHalf: 0.30 },
+    normal: { sweepSec: 1.30, perfHalf: 0.10, goodHalf: 0.27 },
+    reto:   { sweepSec: 0.92, perfHalf: 0.08, goodHalf: 0.23 }
+  };
+
+  let bag = { champinon: 8, rama: 6, fruta_roja: 6, agua: 6, hoja_planta: 8, grasa: 4 };
+  let cookedCounts = {}; // id -> { perf, norm, burn }
+  let selectedId = RECIPES[0].id;
+  let speedKey = "normal";
+  let muted = false;
+
+  // Phase: "idle" | "tossing" | "minigame" | "result"
+  let phase = "idle";
+  let phaseT = 0;
+  let needleU = 0.0; // 0..1 across semicircle
+  let needleDir = 1;
+  let sweepsDone = 0;
+  let flyingItems = [];
+  let particles = [];
+  let steamWisps = [];
+  let embers = [];
+
+  const imgCache = {};
+  for (const [k, v] of Object.entries(INGREDIENTS)) {
+    const im = new Image(); im.src = v.img; imgCache[k] = im;
+  }
+
+  // Web Audio lightweight SFX
+  let audioCtx = null;
+  function playTone(freq, dur, type = "sine", vol = 0.12, slide = 0) {
+    if (muted) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+  function sfxPlop() { playTone(260, 0.11, "sine", 0.13, 180); }
+  function sfxPerfect() {
+    playTone(587.3, 0.12, "triangle", 0.15);
+    setTimeout(() => playTone(784.0, 0.14, "triangle", 0.15), 80);
+    setTimeout(() => playTone(1046.5, 0.28, "triangle", 0.16), 160);
+  }
+  function sfxGood() {
+    playTone(523.2, 0.12, "triangle", 0.12);
+    setTimeout(() => playTone(659.3, 0.22, "triangle", 0.13), 90);
+  }
+  function sfxBurn() {
+    playTone(170, 0.25, "sawtooth", 0.08, -70);
+  }
+
+  const stage = document.getElementById("stage");
+  const bgImg = document.getElementById("bgImg");
+  const canvas = document.getElementById("fxCanvas");
+  const ctx = canvas.getContext("2d");
+  const trayIngs = document.getElementById("trayIngs");
+  const btnCook = document.getElementById("btnCook");
+  const recipeList = document.getElementById("recipeList");
+  const resultBanner = document.getElementById("resultBanner");
+  const resImg = document.getElementById("resImg");
+  const resTitle = document.getElementById("resTitle");
+  const resSub = document.getElementById("resSub");
+  const scoreSummary = document.getElementById("scoreSummary");
+  const cookedChips = document.getElementById("cookedChips");
+
+  function canAfford(r) {
+    return Object.entries(r.cost).every(([k, n]) => (bag[k] || 0) >= n);
+  }
+  function getRecipe(id = selectedId) {
+    return RECIPES.find(r => r.id === id) || RECIPES[0];
+  }
+
+  function renderUI() {
+    recipeList.innerHTML = "";
+    for (const r of RECIPES) {
+      const ok = canAfford(r);
+      const c = cookedCounts[r.id] || { perf: 0, norm: 0, burn: 0 };
+      const total = c.perf + c.norm + c.burn;
+      const costTxt = Object.entries(r.cost).map(([k, n]) => `${n} ${INGREDIENTS[k].name}`).join(" + ");
+      const card = document.createElement("button");
+      card.className = "recipe-card" + (r.id === selectedId ? " selected" : "") + (!ok ? " cant-afford" : "");
+      card.innerHTML = `
+        <img src="${r.img}" alt="${r.name}" />
+        <div class="rc-body">
+          <div class="rc-title">
+            <span>${r.name}</span>
+            ${total > 0 ? `<span class="rc-owned">×${total}</span>` : ""}
+          </div>
+          <div class="rc-effect">${r.effect}</div>
+          <div class="rc-cost">${costTxt}</div>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        if (phase === "tossing" || phase === "minigame") return;
+        selectedId = r.id;
+        hideResult();
+        renderUI();
+      });
+      recipeList.appendChild(card);
+    }
+
+    const sel = getRecipe();
+    trayIngs.innerHTML = "";
+    for (const [k, need] of Object.entries(sel.cost)) {
+      const have = bag[k] || 0;
+      const slot = document.createElement("div");
+      slot.className = "ing-slot" + (have < need ? " missing" : "");
+      slot.innerHTML = `
+        <img src="${INGREDIENTS[k].img}" alt="${INGREDIENTS[k].name}" />
+        <div class="ing-meta">
+          <span class="ing-name">${INGREDIENTS[k].name}</span>
+          <span class="ing-qty">${have} / ${need}</span>
+        </div>
+      `;
+      trayIngs.appendChild(slot);
+    }
+
+    if (phase === "minigame") {
+      btnCook.textContent = "¡DETENER!";
+      btnCook.className = "cook-btn stopping";
+      btnCook.disabled = false;
+    } else if (phase === "tossing") {
+      btnCook.textContent = "Echando...";
+      btnCook.className = "cook-btn";
+      btnCook.disabled = true;
+    } else {
+      btnCook.textContent = "Cocinar";
+      btnCook.className = "cook-btn";
+      btnCook.disabled = !canAfford(sel);
+    }
+
+    let totP = 0, totN = 0, totB = 0;
+    cookedChips.innerHTML = "";
+    for (const r of RECIPES) {
+      const c = cookedCounts[r.id];
+      if (!c) continue;
+      totP += c.perf; totN += c.norm; totB += c.burn;
+      if (c.perf) cookedChips.innerHTML += `<span class="bag-chip perf">★ ${r.name} Perf. ×${c.perf}</span>`;
+      if (c.norm) cookedChips.innerHTML += `<span class="bag-chip">${r.name} ×${c.norm}</span>`;
+      if (c.burn) cookedChips.innerHTML += `<span class="bag-chip burn">${r.name} Quem. ×${c.burn}</span>`;
+    }
+    scoreSummary.textContent = `${totP} Perfectos · ${totN} Normales · ${totB} Quemados`;
+  }
+
+  function hideResult() {
+    resultBanner.classList.remove("show");
+  }
+
+  function showResult(title, sub, color, imgSrc) {
+    resImg.src = imgSrc;
+    resTitle.textContent = title;
+    resTitle.style.color = color;
+    resSub.textContent = sub;
+    resultBanner.classList.remove("show");
+    void resultBanner.offsetWidth;
+    resultBanner.classList.add("show");
+  }
+
+  // Compute exact rendered rect of mesa_cocina_bg.jpg (matching object-fit: cover; object-position: 36% 52%)
+  function getSceneAnchors() {
+    const W = canvas.width, H = canvas.height;
+    const natW = 1280, natH = 720;
+    const scale = Math.max(W / natW, H / natH);
+    const drawW = natW * scale, drawH = natH * scale;
+    const ox = (W - drawW) * 0.36;
+    const oy = (H - drawH) * 0.52;
+    return {
+      potX: ox + drawW * 0.345,
+      potY: oy + drawH * 0.438,
+      potR: drawW * 0.082,
+      fireX: ox + drawW * 0.345,
+      fireY: oy + drawH * 0.615,
+      boardX: ox + drawW * 0.28,
+      boardY: Math.min(H - 60, oy + drawH * 0.80)
+    };
+  }
+
+  function startCooking() {
+    const r = getRecipe();
+    if (phase !== "idle" && phase !== "result") return;
+    if (!canAfford(r)) return;
+    hideResult();
+
+    // Spend ingredients
+    for (const [k, n] of Object.entries(r.cost)) bag[k] -= n;
+
+    // Build flying ingredient icons
+    const anc = getSceneAnchors();
+    flyingItems = [];
+    let delay = 0;
+    for (const [k, n] of Object.entries(r.cost)) {
+      for (let i = 0; i < n; i++) {
+        flyingItems.push({
+          key: k,
+          startX: anc.boardX + (Math.random() - 0.5) * 90,
+          startY: anc.boardY,
+          delay,
+          dur: 0.52,
+          landed: false
+        });
+        delay += 0.14;
+      }
+    }
+    phase = "tossing";
+    phaseT = 0;
+    renderUI();
+  }
+
+  function finishMinigame() {
+    if (phase !== "minigame") return;
+    const r = getRecipe();
+    const cfg = SPEEDS[speedKey];
+    const dist = Math.abs(needleU - 0.5);
+    const anc = getSceneAnchors();
+
+    if (!cookedCounts[r.id]) cookedCounts[r.id] = { perf: 0, norm: 0, burn: 0 };
+
+    if (dist <= cfg.perfHalf) {
+      const extra = Math.random() < 0.30 ? 2 : 1;
+      cookedCounts[r.id].perf += extra;
+      sfxPerfect();
+      spawnBurst(anc.potX, anc.potY - 10, "#ffd447", 28);
+      const bonusTxt = r.isMaterial
+        ? `¡Savia pura! ×${extra}`
+        : `+50 % duración (${Math.round(r.duraMin * 1.5)} min)${extra > 1 ? " · ¡¡PLATO EXTRA ×2!!" : ""}`;
+      showResult("¡PERFECTO!", `${r.name} · ${bonusTxt}`, "#ffd447", r.img);
+    } else if (dist <= cfg.goodHalf) {
+      cookedCounts[r.id].norm += 1;
+      sfxGood();
+      spawnBurst(anc.potX, anc.potY - 10, "#ff9f43", 16);
+      showResult("¡Bueno!", `${r.name} ×1 · ${r.effect}`, "#ffb15e", r.img);
+    } else {
+      cookedCounts[r.id].burn += 1;
+      sfxBurn();
+      spawnBurst(anc.potX, anc.potY - 10, "#6c6460", 16, true);
+      const burnTxt = r.isMaterial
+        ? "Savia turbia ×1 (sirve igual)"
+        : `${r.name} quemado ×1 (mitad de duración: ${Math.max(1, Math.round(r.duraMin * 0.5))} min)`;
+      showResult("¡Se quemó un poco!", burnTxt, "#ff7b72", r.img);
+    }
+
+    phase = "result";
+    phaseT = 0;
+    renderUI();
+  }
+
+  function spawnBurst(x, y, color, count, smoke = false) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * Math.random();
+      const spd = (smoke ? 40 : 90) + Math.random() * 130;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 40,
+        vy: Math.sin(ang) * spd - (smoke ? 40 : 60),
+        r: smoke ? 5 + Math.random() * 7 : 2.5 + Math.random() * 3.5,
+        life: 0, maxLife: 0.65 + Math.random() * 0.45,
+        color, smoke
+      });
+    }
+  }
+
+  function triggerPrimary() {
+    if (phase === "minigame") finishMinigame();
+    else if (phase === "idle" || phase === "result") startCooking();
+  }
+
+  btnCook.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerPrimary(); });
+  document.getElementById("potHitbox").addEventListener("pointerdown", (e) => {
+    if (phase === "minigame") { e.preventDefault(); finishMinigame(); }
+  });
+
+  document.getElementById("speedGroup").addEventListener("click", (e) => {
+    const btn = e.target.closest(".pill-btn");
+    if (!btn) return;
+    speedKey = btn.dataset.speed;
+    document.querySelectorAll("#speedGroup .pill-btn").forEach(b => b.classList.toggle("active", b === btn));
+  });
+
+  document.getElementById("btnRefill").addEventListener("click", () => {
+    for (const k of Object.keys(bag)) bag[k] = Math.max(bag[k], 8);
+    renderUI();
+  });
+
+  document.getElementById("btnMute").addEventListener("click", (e) => {
+    muted = !muted;
+    e.target.textContent = `Sonido: ${muted ? "No" : "Sí"}`;
+  });
+
+  document.getElementById("btnClose").addEventListener("click", () => {
+    phase = "idle";
+    hideResult();
+    renderUI();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "Enter" || e.code === "KeyX") {
+      e.preventDefault();
+      triggerPrimary();
+    } else if (e.code === "ArrowDown" || e.code === "ArrowUp") {
+      if (phase === "tossing" || phase === "minigame") return;
+      e.preventDefault();
+      const idx = RECIPES.findIndex(r => r.id === selectedId);
+      const next = (idx + (e.code === "ArrowDown" ? 1 : -1) + RECIPES.length) % RECIPES.length;
+      selectedId = RECIPES[next].id;
+      hideResult();
+      renderUI();
+    } else if (e.code === "Escape") {
+      phase = "idle";
+      hideResult();
+      renderUI();
+    }
+  });
+
+  // Gamepad polling
+  let prevPadA = false, prevPadUp = false, prevPadDown = false;
+  function pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const p = pads && pads[0];
+    if (!p) return;
+    const a = !!p.buttons[0]?.pressed;
+    const up = !!p.buttons[12]?.pressed;
+    const down = !!p.buttons[13]?.pressed;
+    if (a && !prevPadA) triggerPrimary();
+    if ((up && !prevPadUp) || (down && !prevPadDown)) {
+      if (phase !== "tossing" && phase !== "minigame") {
+        const idx = RECIPES.findIndex(r => r.id === selectedId);
+        const next = (idx + (down ? 1 : -1) + RECIPES.length) % RECIPES.length;
+        selectedId = RECIPES[next].id;
+        hideResult(); renderUI();
+      }
+    }
+    prevPadA = a; prevPadUp = up; prevPadDown = down;
+  }
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.floor(rect.width));
+    canvas.height = Math.max(1, Math.floor(rect.height));
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // Ambient campfire embers & steam
+  for (let i = 0; i < 18; i++) {
+    embers.push({ ox: (Math.random() - 0.5) * 90, yOff: Math.random() * 80, spd: 22 + Math.random() * 35, r: 1.2 + Math.random() * 2, phase: Math.random() * 6.28 });
+  }
+  for (let i = 0; i < 8; i++) {
+    steamWisps.push({ ox: (Math.random() - 0.5) * 44, yOff: Math.random() * 60, spd: 14 + Math.random() * 14, r: 10 + Math.random() * 14, phase: Math.random() * 6.28 });
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    pollGamepad();
+
+    const anc = getSceneAnchors();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Ambient embers & steam
+    for (const em of embers) {
+      em.yOff += em.spd * dt;
+      if (em.yOff > 110) { em.yOff = 0; em.ox = (Math.random() - 0.5) * 90; }
+      const x = anc.fireX + em.ox + Math.sin(now * 0.004 + em.phase) * 8;
+      const y = anc.fireY - em.yOff;
+      const a = Math.max(0, 1 - em.yOff / 110) * 0.85;
+      ctx.fillStyle = `rgba(255, ${150 + Math.floor(a * 80)}, 40, ${a})`;
+      ctx.beginPath(); ctx.arc(x, y, em.r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const st of steamWisps) {
+      st.yOff += st.spd * dt;
+      if (st.yOff > 90) { st.yOff = 0; st.ox = (Math.random() - 0.5) * 46; }
+      const x = anc.potX + st.ox + Math.sin(now * 0.002 + st.phase) * 10;
+      const y = anc.potY - 12 - st.yOff;
+      const a = Math.sin((st.yOff / 90) * Math.PI) * (phase === "minigame" ? 0.22 : 0.13);
+      ctx.fillStyle = `rgba(255, 244, 224, ${a})`;
+      ctx.beginPath(); ctx.arc(x, y, st.r + st.yOff * 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 2. Tossing phase
+    if (phase === "tossing") {
+      phaseT += dt;
+      let allDone = true;
+      for (const it of flyingItems) {
+        if (phaseT < it.delay) { allDone = false; continue; }
+        const u = Math.min(1, (phaseT - it.delay) / it.dur);
+        if (u < 1) {
+          allDone = false;
+          const x = it.startX + (anc.potX - it.startX) * u;
+          const arc = Math.sin(u * Math.PI) * 135;
+          const y = it.startY + (anc.potY - it.startY) * u - arc;
+          const sz = 42 * (1 - 0.35 * u);
+          const im = imgCache[it.key];
+          if (im && im.complete) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(u * 4.5);
+            ctx.drawImage(im, -sz / 2, -sz / 2, sz, sz);
+            ctx.restore();
+          }
+        } else if (!it.landed) {
+          it.landed = true;
+          sfxPlop();
+          spawnBurst(anc.potX, anc.potY, "#ffe082", 8);
+        }
+      }
+      if (allDone) {
+        phase = "minigame";
+        phaseT = 0;
+        needleU = 0.02;
+        needleDir = 1;
+        sweepsDone = 0;
+        renderUI();
+      }
+    }
+
+    // 3. Genshin semicircular timing arc above pot
+    if (phase === "minigame") {
+      const cfg = SPEEDS[speedKey];
+      needleU += needleDir * (dt / cfg.sweepSec);
+      if (needleU >= 1) {
+        needleU = 1; needleDir = -1; sweepsDone++;
+      } else if (needleU <= 0) {
+        needleU = 0; needleDir = 1; sweepsDone++;
+      }
+      if (sweepsDone >= 4) {
+        finishMinigame();
+      } else {
+        drawGenshinArc(anc.potX, Math.max(125, anc.potY - anc.potR * 1.15), Math.min(118, Math.max(82, anc.potR * 1.12)), cfg);
+      }
+    }
+
+    // 4. Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (!p.smoke) p.vy += 240 * dt;
+      const a = 1 - p.life / p.maxLife;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  function drawGenshinArc(cx, cy, rad, cfg) {
+    // Semicircle from PI (left) to 2*PI (right)
+    const startA = Math.PI, endA = Math.PI * 2;
+    const thick = Math.max(16, rad * 0.20);
+
+    // Dark bezel + brass border
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(cx, cy, rad, startA, endA);
+    ctx.strokeStyle = "#261409"; ctx.lineWidth = thick + 10; ctx.stroke();
+
+    ctx.beginPath(); ctx.arc(cx, cy, rad, startA, endA);
+    ctx.strokeStyle = "#d4a857"; ctx.lineWidth = thick + 5; ctx.stroke();
+
+    // Outer burn track
+    ctx.lineCap = "butt";
+    ctx.beginPath(); ctx.arc(cx, cy, rad, startA, endA);
+    ctx.strokeStyle = "#6c2c24"; ctx.lineWidth = thick; ctx.stroke();
+
+    // Good amber zone
+    const g0 = Math.PI + (0.5 - cfg.goodHalf) * Math.PI;
+    const g1 = Math.PI + (0.5 + cfg.goodHalf) * Math.PI;
+    ctx.beginPath(); ctx.arc(cx, cy, rad, g0, g1);
+    ctx.strokeStyle = "#e68a2e"; ctx.lineWidth = thick; ctx.stroke();
+
+    // Perfect gold zone
+    const p0 = Math.PI + (0.5 - cfg.perfHalf) * Math.PI;
+    const p1 = Math.PI + (0.5 + cfg.perfHalf) * Math.PI;
+    ctx.beginPath(); ctx.arc(cx, cy, rad, p0, p1);
+    ctx.strokeStyle = "#ffe052"; ctx.lineWidth = thick + 2; ctx.stroke();
+
+    // Pointer spoon/needle
+    const ang = Math.PI + needleU * Math.PI;
+    const nx = cx + Math.cos(ang) * rad;
+    const ny = cy + Math.sin(ang) * rad;
+    const inPerf = Math.abs(needleU - 0.5) <= cfg.perfHalf;
+
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * (rad - thick * 0.8), cy + Math.sin(ang) * (rad - thick * 0.8));
+    ctx.lineTo(cx + Math.cos(ang) * (rad + thick * 0.8), cy + Math.sin(ang) * (rad + thick * 0.8));
+    ctx.strokeStyle = "#241306"; ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.stroke();
+    ctx.strokeStyle = inPerf ? "#ffffff" : "#fff2bd"; ctx.lineWidth = 4; ctx.stroke();
+
+    ctx.beginPath(); ctx.arc(nx, ny, 7, 0, Math.PI * 2);
+    ctx.fillStyle = inPerf ? "#fff9c4" : "#ffd447"; ctx.fill();
+    ctx.strokeStyle = "#241306"; ctx.lineWidth = 2.5; ctx.stroke();
+
+    // Small label inside arc
+    ctx.fillStyle = "#fff4d6";
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(0,0,0,0.85)"; ctx.shadowBlur = 4;
+    ctx.fillText("¡DETÉN EN LA ZONA DORADA!", cx, cy - 12);
+    ctx.restore();
+  }
+
+  renderUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
