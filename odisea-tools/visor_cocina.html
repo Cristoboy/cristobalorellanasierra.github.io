@@ -36,9 +36,46 @@
   }
   .bg-img {
     position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; object-position: 36% 52%;
+    object-fit: cover; object-position: 45% 52%;
     pointer-events: none;
   }
+  .chef-char {
+    position: absolute; right: 8px; bottom: 58px; height: 58%;
+    z-index: 3; pointer-events: none;
+    display: flex; align-items: flex-end; justify-content: flex-end;
+  }
+  .chef-char img {
+    height: 100%; width: auto; max-width: 100%; object-fit: contain;
+    filter: drop-shadow(-4px 6px 14px rgba(0, 0, 0, 0.7)) drop-shadow(-2px 0 8px rgba(255, 145, 55, 0.25));
+    transform-origin: bottom center;
+  }
+  .chef-char.react-perf img { animation: chefJump 0.55s ease-out; }
+  .chef-char.react-good img { animation: chefNod 0.45s ease-out; }
+  .chef-char.react-burn img { animation: chefShake 0.45s ease-in-out; }
+  @keyframes chefJump {
+    0% { transform: translateY(0) scale(1); }
+    40% { transform: translateY(-14px) scale(1.04); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @keyframes chefNod {
+    0%, 100% { transform: rotate(0deg); }
+    45% { transform: rotate(-3deg) translateY(3px); }
+  }
+  @keyframes chefShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .chef-bubble {
+    position: absolute; top: -14px; right: 24px; z-index: 4;
+    background: var(--cream); color: var(--ink);
+    border: 2px solid var(--wood-dark); border-radius: 12px;
+    padding: 5px 11px; font-size: 12px; font-weight: 800;
+    font-family: system-ui, sans-serif; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s;
+  }
+  .chef-bubble.show { opacity: 1; transform: translateY(0); }
   .stage-vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(circle at 38% 48%, transparent 35%, rgba(10, 6, 4, 0.55) 100%);
@@ -250,6 +287,8 @@
       padding: 10px 12px;
     }
     .prep-tray { left: 68px; right: 10px; bottom: 10px; padding: 7px 10px; gap: 8px; }
+    .chef-char { height: 50%; bottom: 48px; right: 2px; }
+    .chef-bubble { font-size: 11px; padding: 4px 8px; right: 10px; }
     .ing-slot { padding: 4px 6px; }
     .ing-slot img { width: 26px; height: 26px; }
     .cook-btn { min-width: 118px; height: 42px; font-size: 14px; }
@@ -263,9 +302,19 @@
     <img class="bg-img" id="bgImg" src="./cocina_assets/mesa_cocina_bg.jpg" alt="Mesa de cocina y olla sobre fogata" />
     <div class="stage-vignette"></div>
     <canvas id="fxCanvas"></canvas>
+    <div class="chef-char" id="chefChar">
+      <div class="chef-bubble" id="chefBubble"></div>
+      <img id="chefImg" src="./cocina_assets/retrato_tobal_izq.png" alt="Cocinero" />
+    </div>
     <div class="pot-hitbox" id="potHitbox" title="Toca para cocinar o detener"></div>
 
     <div class="top-bar">
+      <div class="pill-group" id="chefGroup">
+        <span class="pill-label">Cocinero:</span>
+        <button class="pill-btn active" data-chef="tobal">Tobal</button>
+        <button class="pill-btn" data-chef="ryo">Ryomi</button>
+        <button class="pill-btn" data-chef="lian">Elian</button>
+      </div>
       <div class="pill-group" id="speedGroup">
         <span class="pill-label">Velocidad:</span>
         <button class="pill-btn" data-speed="lento">Lento</button>
@@ -367,6 +416,29 @@
     reto:   { sweepSec: 0.92, perfHalf: 0.08, goodHalf: 0.23 }
   };
 
+  const CHEFS = {
+    tobal: {
+      img: "./cocina_assets/retrato_tobal_izq.png",
+      perf: "¡Así se cocina! ¡Quedó de lujo!",
+      good: "Buen provecho, equipo.",
+      burn: "Ugh… se me pasó un poquito."
+    },
+    ryo: {
+      img: "./cocina_assets/retrato_ryo_izq.png",
+      perf: "El punto exacto. Ni un segundo de más.",
+      good: "Cumple su propósito.",
+      burn: "Tch… me distraje con las brasas."
+    },
+    lian: {
+      img: "./cocina_assets/retrato_lian_izq.png",
+      perf: "¡Huele increíble! ¡A comer!",
+      good: "¡Nada mal!",
+      burn: "Bueno… ¡al menos alimenta!"
+    }
+  };
+  let chefKey = "tobal";
+  let bubbleTimer = null;
+
   let bag = { champinon: 8, rama: 6, fruta_roja: 6, agua: 6, hoja_planta: 8, grasa: 4 };
   let cookedCounts = {}; // id -> { perf, norm, burn }
   let selectedId = RECIPES[0].id;
@@ -434,6 +506,20 @@
   const resSub = document.getElementById("resSub");
   const scoreSummary = document.getElementById("scoreSummary");
   const cookedChips = document.getElementById("cookedChips");
+  const chefChar = document.getElementById("chefChar");
+  const chefImg = document.getElementById("chefImg");
+  const chefBubble = document.getElementById("chefBubble");
+
+  function chefReact(kind) {
+    const ch = CHEFS[chefKey];
+    chefChar.classList.remove("react-perf", "react-good", "react-burn");
+    void chefChar.offsetWidth;
+    chefChar.classList.add("react-" + kind);
+    chefBubble.textContent = ch[kind];
+    chefBubble.classList.add("show");
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => chefBubble.classList.remove("show"), 2600);
+  }
 
   function canAfford(r) {
     return Object.entries(r.cost).every(([k, n]) => (bag[k] || 0) >= n);
@@ -534,7 +620,7 @@
     const natW = 1280, natH = 720;
     const scale = Math.max(W / natW, H / natH);
     const drawW = natW * scale, drawH = natH * scale;
-    const ox = (W - drawW) * 0.36;
+    const ox = (W - drawW) * 0.45;
     const oy = (H - drawH) * 0.52;
     return {
       potX: ox + drawW * 0.345,
@@ -596,11 +682,13 @@
         ? `¡Savia pura! ×${extra}`
         : `+50 % duración (${Math.round(r.duraMin * 1.5)} min)${extra > 1 ? " · ¡¡PLATO EXTRA ×2!!" : ""}`;
       showResult("¡PERFECTO!", `${r.name} · ${bonusTxt}`, "#ffd447", r.img);
+      chefReact("perf");
     } else if (dist <= cfg.goodHalf) {
       cookedCounts[r.id].norm += 1;
       sfxGood();
       spawnBurst(anc.potX, anc.potY - 10, "#ff9f43", 16);
       showResult("¡Bueno!", `${r.name} ×1 · ${r.effect}`, "#ffb15e", r.img);
+      chefReact("good");
     } else {
       cookedCounts[r.id].burn += 1;
       sfxBurn();
@@ -609,6 +697,7 @@
         ? "Savia turbia ×1 (sirve igual)"
         : `${r.name} quemado ×1 (mitad de duración: ${Math.max(1, Math.round(r.duraMin * 0.5))} min)`;
       showResult("¡Se quemó un poco!", burnTxt, "#ff7b72", r.img);
+      chefReact("burn");
     }
 
     phase = "result";
@@ -639,6 +728,15 @@
   btnCook.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerPrimary(); });
   document.getElementById("potHitbox").addEventListener("pointerdown", (e) => {
     if (phase === "minigame") { e.preventDefault(); finishMinigame(); }
+  });
+
+  document.getElementById("chefGroup").addEventListener("click", (e) => {
+    const btn = e.target.closest(".pill-btn");
+    if (!btn) return;
+    chefKey = btn.dataset.chef;
+    chefImg.src = CHEFS[chefKey].img;
+    chefBubble.classList.remove("show");
+    document.querySelectorAll("#chefGroup .pill-btn").forEach(b => b.classList.toggle("active", b === btn));
   });
 
   document.getElementById("speedGroup").addEventListener("click", (e) => {
